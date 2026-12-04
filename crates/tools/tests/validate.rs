@@ -38,3 +38,22 @@ fn validates_monster_fixture_and_rejects_bad_table() {
     assert!(!invalid.status.success());
     assert!(String::from_utf8_lossy(&invalid.stderr).contains("invalid monster table"));
 }
+
+#[test]
+fn section_command_is_repeatable_and_rejects_bad_input() {
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
+            .args(["--section", "20261011", "13422", "-1", "0"])
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(first.status.success());
+    assert_eq!(first.stdout, run().stdout);
+    assert!(String::from_utf8_lossy(&first.stdout).contains("49 rooms"));
+    let invalid = Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
+        .args(["--section", "no", "13422", "-1", "0"])
+        .output()
+        .unwrap();
+    assert!(!invalid.status.success());
+}
