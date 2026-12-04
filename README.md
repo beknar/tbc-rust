@@ -40,6 +40,10 @@ asset inputs are expected at:
 | Source JSON and exported source art | `E:\code\claude-ue5\claude_ue5\SourceArt` |
 | Owner-created AI models | `E:\code\claude-ue5\ai models` |
 
+The verified Fab vault root is `I:\game assets\3d fab library data cache`;
+its downloaded vault manifests are under
+`I:\game assets\3d fab library data cache\VaultCache`.
+
 These paths are local build inputs, not repository contents. Before using an
 asset in a distributable Rust build, verify its license and whether its
 materials, animations, and effects can be exported from Unreal. See
