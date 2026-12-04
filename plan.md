@@ -48,8 +48,8 @@ separate engine/runtime and Rust integration boundary. Retaining Unreal would
 preserve more content and workflows, but would not meet the goal of replacing
 its runtime with a Rust-native game. Neither alternative eliminates asset,
 licensing, or automated-test work. The initial prototype pins Bevy 0.14.2 and
-Rust 1.84.1; its 2D placeholder renderer does not yet validate the intended 3D,
-animation, physics, or asset pipeline.
+Rust 1.84.1; its basic 3D placeholder renderer does not yet validate the
+intended animation, physics, or asset pipeline.
 
 ### Gate 2: asset and license inventory
 
