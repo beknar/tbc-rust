@@ -1,6 +1,9 @@
 use bevy::app::AppExit;
+use bevy::asset::{LoadState, RecursiveDependencyLoadState};
 use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::gltf::Gltf;
 use bevy::prelude::*;
+use bevy::scene::{SceneInstance, SceneSpawner};
 use bevy::window::{WindowPlugin, WindowResolution};
 use tbc_generation::{Point, Seeds, SECTION_TILES};
 use tbc_simulation::{Action, Direction, Game, Status};
@@ -20,9 +23,23 @@ struct Session {
 #[derive(Resource)]
 struct Repeat(Timer);
 
+#[derive(Resource)]
+struct ClientOptions {
+    warrior: bool,
+}
+
+#[derive(Resource)]
+struct WarriorLoad {
+    root: Handle<Gltf>,
+    scene: Handle<Scene>,
+    ready: bool,
+    failed: bool,
+}
+
 #[derive(Component)]
 enum ActorVisual {
     Player,
+    PlayerModel,
     Monster,
     Loot,
 }
@@ -31,8 +48,9 @@ struct Hud;
 #[derive(Component)]
 struct FollowCamera;
 
-fn main() {
-    let smoke = std::env::args().skip(1).any(|arg| arg == "--smoke");
+fn main() -> AppExit {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let smoke = args.iter().any(|arg| arg == "--smoke");
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -47,13 +65,24 @@ fn main() {
         error: None,
     })
     .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
+    .insert_resource(ClientOptions {
+        warrior: args.iter().any(|arg| arg == "--warrior"),
+    })
     .add_systems(Startup, setup)
-    .add_systems(Update, (handle_input, render_state).chain());
+    .add_systems(Update, (check_warrior, handle_input, render_state).chain());
     if smoke {
-        app.insert_resource(SmokeTimer(Timer::from_seconds(8.0, TimerMode::Once)))
-            .add_systems(Update, smoke_exit);
+        let seconds = if args.iter().any(|arg| arg == "--warrior") {
+            180.0
+        } else {
+            8.0
+        };
+        app.insert_resource(SmokeTimer {
+            timeout: Timer::from_seconds(seconds, TimerMode::Once),
+            ready: Timer::from_seconds(10.0, TimerMode::Once),
+        })
+        .add_systems(Update, smoke_exit);
     }
-    app.run();
+    app.run()
 }
 
 fn tile_position(point: Point, height: f32) -> Vec3 {
@@ -73,6 +102,8 @@ fn camera_transform(player: Point) -> Transform {
 fn setup(
     mut commands: Commands,
     session: Res<Session>,
+    options: Res<ClientOptions>,
+    asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
@@ -113,15 +144,34 @@ fn setup(
             }
         }
     }
-    commands.spawn((
-        PbrBundle {
-            mesh: actor_mesh.clone(),
-            material: player_material,
-            transform: Transform::from_translation(tile_position(session.game.player(), 0.55)),
-            ..default()
-        },
-        ActorVisual::Player,
-    ));
+    if options.warrior {
+        let root = asset_server.load("tbc/warrior3.glb");
+        let scene = asset_server.load("tbc/warrior3.glb#Scene0");
+        commands.spawn((
+            SceneBundle {
+                scene: scene.clone(),
+                transform: Transform::from_translation(tile_position(session.game.player(), 0.05)),
+                ..default()
+            },
+            ActorVisual::PlayerModel,
+        ));
+        commands.insert_resource(WarriorLoad {
+            root,
+            scene,
+            ready: false,
+            failed: false,
+        });
+    } else {
+        commands.spawn((
+            PbrBundle {
+                mesh: actor_mesh.clone(),
+                material: player_material,
+                transform: Transform::from_translation(tile_position(session.game.player(), 0.55)),
+                ..default()
+            },
+            ActorVisual::Player,
+        ));
+    }
     commands.spawn((
         PbrBundle {
             mesh: actor_mesh,
@@ -168,6 +218,57 @@ fn setup(
     ));
 }
 
+fn check_warrior(
+    asset_server: Res<AssetServer>,
+    mut load: Option<ResMut<WarriorLoad>>,
+    mut session: ResMut<Session>,
+    spawner: Res<SceneSpawner>,
+    instances: Query<&SceneInstance, With<ActorVisual>>,
+    meshes: Query<&Handle<Mesh>>,
+) {
+    let Some(load) = load.as_deref_mut() else {
+        return;
+    };
+    if load.ready || load.failed {
+        return;
+    }
+    let error = match asset_server.load_state(load.root.id()) {
+        LoadState::Failed(error) => Some(error.to_string()),
+        _ if matches!(
+            asset_server.load_state(load.scene.id()),
+            LoadState::Failed(_)
+        ) =>
+        {
+            Some("Warrior3 scene failed to load; check the asset logs".into())
+        }
+        _ if asset_server.recursive_dependency_load_state(load.root.id())
+            == RecursiveDependencyLoadState::Failed =>
+        {
+            Some("a scene dependency failed to load; check the asset logs".into())
+        }
+        _ => None,
+    };
+    if let Some(error) = error {
+        let message = format!("Warrior3 failed to load: {error}");
+        error!("{message}");
+        session.error = Some(message);
+        load.failed = true;
+        return;
+    }
+    if asset_server.is_loaded_with_dependencies(load.scene.id()) {
+        if let Ok(instance) = instances.get_single() {
+            if spawner.instance_is_ready(**instance)
+                && spawner
+                    .iter_instance_entities(**instance)
+                    .any(|entity| meshes.get(entity).is_ok())
+            {
+                info!("Warrior3 scene loaded with a mesh");
+                load.ready = true;
+            }
+        }
+    }
+}
+
 fn selected_action(keys: &ButtonInput<KeyCode>) -> Option<Action> {
     let active = |key| keys.pressed(key) || keys.just_pressed(key);
     if active(KeyCode::Space) {
@@ -204,14 +305,20 @@ fn handle_input(
     time: Res<Time>,
     mut repeat: ResMut<Repeat>,
     mut session: ResMut<Session>,
+    warrior: Option<Res<WarriorLoad>>,
 ) {
     if keys.just_pressed(KeyCode::KeyR) {
         session.game = Game::new(SEEDS);
-        session.error = None;
+        if !warrior.as_ref().is_some_and(|load| load.failed) {
+            session.error = None;
+        }
         return;
     }
     repeat.0.tick(time.delta());
-    if session.game.status() != Status::Playing || session.error.is_some() {
+    if session.game.status() != Status::Playing
+        || session.error.is_some()
+        || warrior.is_some_and(|load| !load.ready)
+    {
         return;
     }
     let Some(action) = selected_action(&keys) else {
@@ -231,6 +338,7 @@ fn handle_input(
 
 fn render_state(
     session: Res<Session>,
+    warrior: Option<Res<WarriorLoad>>,
     mut actors: Query<(&ActorVisual, &mut Transform, &mut Visibility), Without<FollowCamera>>,
     mut camera: Query<&mut Transform, (With<FollowCamera>, Without<ActorVisual>)>,
     mut hud: Query<&mut Text, With<Hud>>,
@@ -240,6 +348,7 @@ fn render_state(
     for (actor, mut transform, mut visibility) in &mut actors {
         let (point, height) = match actor {
             ActorVisual::Player => (Some(game.player()), 0.55),
+            ActorVisual::PlayerModel => (Some(game.player()), 0.05),
             ActorVisual::Monster => (game.enemy().map(|enemy| enemy.position), 0.55),
             ActorVisual::Loot => (game.loot(), 0.2),
         };
@@ -256,18 +365,62 @@ fn render_state(
         Status::Won => "Loot collected! Press R to restart.",
     };
     let enemy_hp = game.enemy().map_or(0, |enemy| enemy.health);
+    let loading = if warrior.is_some_and(|load| !load.ready && !load.failed) {
+        "\nLoading Warrior3..."
+    } else {
+        ""
+    };
     hud.single_mut().sections[0].value = format!(
-        "PROTOTYPE | Health: {} | Enemy: {} | Turn: {}\nWASD/arrows move  Space attack  . wait  R restart\n{}{}",
+        "PROTOTYPE | Health: {} | Enemy: {} | Turn: {}\nWASD/arrows move  Space attack  . wait  R restart\n{}{}{}",
         game.health(), enemy_hp, game.turns(), outcome,
+        loading,
         session.error.as_ref().map_or(String::new(), |error| format!("\nERROR: {error}"))
     );
 }
 
 #[derive(Resource)]
-struct SmokeTimer(Timer);
+struct SmokeTimer {
+    timeout: Timer,
+    ready: Timer,
+}
 
-fn smoke_exit(time: Res<Time>, mut timer: ResMut<SmokeTimer>, mut exit: EventWriter<AppExit>) {
-    if timer.0.tick(time.delta()).just_finished() {
+fn smoke_exit(
+    time: Res<Time>,
+    mut timer: ResMut<SmokeTimer>,
+    warrior: Option<Res<WarriorLoad>>,
+    asset_server: Res<AssetServer>,
+    instances: Query<&SceneInstance, With<ActorVisual>>,
+    spawner: Res<SceneSpawner>,
+    mut exit: EventWriter<AppExit>,
+) {
+    timer.timeout.tick(time.delta());
+    if warrior.as_ref().is_some_and(|load| load.failed) {
+        error!("prototype smoke failed: Warrior3 could not be loaded");
+        exit.send(AppExit::error());
+        return;
+    }
+    if warrior.as_ref().is_some_and(|load| load.ready)
+        && timer.ready.tick(time.delta()).just_finished()
+    {
+        info!("prototype client smoke completed");
+        exit.send(AppExit::Success);
+        return;
+    }
+    if timer.timeout.finished() {
+        if let Some(load) = warrior {
+            if !load.ready {
+                let instance = instances.get_single().ok();
+                error!(
+                    "prototype smoke failed: Warrior3 scene not ready: root={:?}, scene={:?}, dependencies={:?}, instance_ready={:?}",
+                    asset_server.get_load_state(load.root.id()),
+                    asset_server.get_load_state(load.scene.id()),
+                    asset_server.get_recursive_dependency_load_state(load.scene.id()),
+                    instance.map(|instance| spawner.instance_is_ready(**instance)),
+                );
+                exit.send(AppExit::error());
+                return;
+            }
+        }
         info!("prototype client smoke completed");
         exit.send(AppExit::Success);
     }
@@ -346,5 +499,56 @@ mod tests {
         keys.press(KeyCode::KeyR);
         app.update();
         assert_eq!(app.world().resource::<Session>().game, initial);
+    }
+
+    #[test]
+    fn restart_does_not_hide_asset_failure() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
+            .insert_resource(Session {
+                game: Game::new(SEEDS),
+                error: Some("asset load failed".into()),
+            })
+            .insert_resource(WarriorLoad {
+                root: Handle::default(),
+                scene: Handle::default(),
+                ready: false,
+                failed: true,
+            })
+            .add_systems(Update, handle_input);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyR);
+        app.update();
+        assert_eq!(
+            app.world().resource::<Session>().error.as_deref(),
+            Some("asset load failed")
+        );
+    }
+
+    #[test]
+    fn input_waits_for_model_to_load() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
+            .insert_resource(Session {
+                game: Game::new(SEEDS),
+                error: None,
+            })
+            .insert_resource(WarriorLoad {
+                root: Handle::default(),
+                scene: Handle::default(),
+                ready: false,
+                failed: false,
+            })
+            .add_systems(Update, handle_input);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyW);
+        app.update();
+        assert_eq!(app.world().resource::<Session>().game.turns(), 0);
     }
 }
