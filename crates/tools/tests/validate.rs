@@ -57,3 +57,19 @@ fn section_command_is_repeatable_and_rejects_bad_input() {
         .unwrap();
     assert!(!invalid.status.success());
 }
+
+#[test]
+fn route_command_outputs_a_repeatable_route() {
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
+            .args(["--route", "20261011", "13422", "0", "0"])
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(first.status.success());
+    assert_eq!(first.stdout, run().stdout);
+    let text = String::from_utf8(first.stdout).unwrap();
+    assert!(text.starts_with("Prototype route: "));
+    assert!(text.lines().last().unwrap().starts_with("0,"));
+}

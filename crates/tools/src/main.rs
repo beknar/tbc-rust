@@ -14,9 +14,9 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | --section <start-seed> <session-seed> <x> <y>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y>";
     let first = args.next().ok_or(usage)?;
-    if first == "--section" {
+    if first == "--section" || first == "--route" {
         let arguments = args
             .map(|arg| {
                 arg.into_string()
@@ -32,6 +32,18 @@ fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
         };
         let coord = (arguments[2].parse()?, arguments[3].parse()?);
         let section = tbc_generation::generate(seeds, coord);
+        if first == "--route" {
+            let start = section.rooms[24].lane;
+            let destination = section.portals[0];
+            let path = section
+                .shortest_path(start, destination)?
+                .ok_or("prototype section has no route to its portal")?;
+            println!("Prototype route: {} steps", path.len() - 1);
+            for point in path {
+                println!("{},{}", point.x, point.y);
+            }
+            return Ok(());
+        }
         println!(
             "Prototype section ({}, {}): {} rooms, {} links",
             coord.0,

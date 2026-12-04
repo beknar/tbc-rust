@@ -7,6 +7,9 @@ pub const BLOCK_TILES: usize = 12;
 pub const BLOCKS: usize = 7;
 pub const SECTION_TILES: usize = BLOCK_TILES * BLOCKS;
 
+mod navigation;
+pub use navigation::PathError;
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Point {
     pub x: usize,
