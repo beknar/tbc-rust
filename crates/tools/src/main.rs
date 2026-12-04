@@ -14,8 +14,46 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | tbc-tools --monsters <monster-tiers.json>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | --section <start-seed> <session-seed> <x> <y>";
     let first = args.next().ok_or(usage)?;
+    if first == "--section" {
+        let arguments = args
+            .map(|arg| {
+                arg.into_string()
+                    .map_err(|_| "section arguments must be UTF-8")
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if arguments.len() != 4 {
+            return Err(usage.into());
+        }
+        let seeds = tbc_generation::Seeds {
+            start: arguments[0].parse()?,
+            session: arguments[1].parse()?,
+        };
+        let coord = (arguments[2].parse()?, arguments[3].parse()?);
+        let section = tbc_generation::generate(seeds, coord);
+        println!(
+            "Prototype section ({}, {}): {} rooms, {} links",
+            coord.0,
+            coord.1,
+            section.rooms.len(),
+            section.links.len()
+        );
+        for y in (0..tbc_generation::SECTION_TILES).rev() {
+            for x in 0..tbc_generation::SECTION_TILES {
+                print!(
+                    "{}",
+                    if section.is_walkable(tbc_generation::Point { x, y }) {
+                        '.'
+                    } else {
+                        '#'
+                    }
+                );
+            }
+            println!();
+        }
+        return Ok(());
+    }
     let monsters = first == "--monsters";
     let path = if monsters {
         args.next().ok_or(usage)?

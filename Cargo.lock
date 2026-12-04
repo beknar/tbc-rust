@@ -90,10 +90,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tbc-generation"
+version = "0.1.0"
+
+[[package]]
 name = "tbc-tools"
 version = "0.1.0"
 dependencies = [
  "tbc-data",
+ "tbc-generation",
 ]
 
 [[package]]

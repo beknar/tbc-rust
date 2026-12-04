@@ -108,7 +108,8 @@ local candidates and unresolved license and export checks.
 ## Current status
 
 The Rust workspace validates source-format dungeon progression and monster
-tables. Bevy is the selected client, but no client, game simulation, or asset
+tables and generates a headless prototype section. Bevy is the selected client,
+but no client, game simulation, or asset
 pipeline has been implemented yet. The initial Rust minimum is 1.75; the
 workspace pins Rust 1.75.0 for now. The client may require a newer toolchain.
 
@@ -118,6 +119,7 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo run --locked -p tbc-tools -- fixtures\dungeon-chain.json
 cargo run --locked -p tbc-tools -- --monsters fixtures\monster-tiers.json
+cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
 ```
 
 The fixture contains two entries from
@@ -130,6 +132,16 @@ the tier multipliers from `SourceArt\random_dungeon_magic5\monster_tiers.json`;
 the validator also accepts the complete table. It validates source data, not
 the collision, movement, or attack timing measured from Unreal assets by
 `pipeline\unreal\859_rdm5_monsters_tiers.py`.
+
+The section command takes an explicit start seed, session seed, and signed
+section coordinates. It prints a walkable tile map (`.` walkable, `#` solid).
+Its 7 by 7 block layout, central start-room dimensions, connected graph with loops, and
+fixed edge portals follow the source's documented topology. It uses a different
+random stream, rectangular placeholder rooms and no furnishings, shaped rooms,
+doors, height, enemy placement, or collisions from assets. Its layouts are
+**not** source-parity fixtures; compare against measured source output before
+claiming parity. The start section uses the start seed and other sections use
+the session seed, but section seed derivation also differs from the source.
 
 For each imported asset, record its source and owner, applicable license,
 permitted engine use and redistribution, and reproducible conversion steps.
