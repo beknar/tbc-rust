@@ -120,6 +120,7 @@ cargo test --workspace --locked
 cargo run --locked -p tbc-tools -- fixtures\dungeon-chain.json
 cargo run --locked -p tbc-tools -- --monsters fixtures\monster-tiers.json
 cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
+cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
 ```
 
 The fixture contains two entries from
@@ -142,6 +143,9 @@ doors, height, enemy placement, or collisions from assets. Its layouts are
 **not** source-parity fixtures; compare against measured source output before
 claiming parity. The start section uses the start seed and other sections use
 the session seed, but section seed derivation also differs from the source.
+The route command prints a shortest four-directional tile path from the center
+room's lane to the western portal. It is deterministic prototype navigation,
+not the source game's movement, collision physics, or a playability test.
 
 For each imported asset, record its source and owner, applicable license,
 permitted engine use and redistribution, and reproducible conversion steps.

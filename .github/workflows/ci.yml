@@ -18,3 +18,4 @@ jobs:
       - run: cargo run --locked -p tbc-tools -- fixtures/dungeon-chain.json
       - run: cargo run --locked -p tbc-tools -- --monsters fixtures/monster-tiers.json
       - run: cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
+      - run: cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
