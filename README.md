@@ -36,13 +36,14 @@ asset inputs are expected at:
 | Input | Location |
 |---|---|
 | Asset library and surveys | `I:\game assets` |
-| Fab vault downloads | `I:\game assets\3d fab library data cache` |
+| Fab vault download archives (ZIPs) | `I:\game assets\3d fab library data cache` |
 | Source JSON and exported source art | `E:\code\claude-ue5\claude_ue5\SourceArt` |
 | Owner-created AI models | `E:\code\claude-ue5\ai models` |
 
-The verified Fab vault root is `I:\game assets\3d fab library data cache`;
-its downloaded vault manifests are under
-`I:\game assets\3d fab library data cache\VaultCache`.
+The verified Fab vault root is `I:\game assets\3d fab library data cache`,
+which contains the 11 downloaded Fab ZIP archives. The separate
+`I:\game assets\3d fab library data cache\VaultCache` directory contains the
+unpacked/cache data and does not contain those ZIP archives.
 
 These paths are local build inputs, not repository contents. Before using an
 asset in a distributable Rust build, verify its license and whether its
