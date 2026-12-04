@@ -171,6 +171,23 @@ documented asset substitutions where exact parity is not possible.
   playable package, run automated smoke tests, and produce reproducible
   profiling output.
 
+### Phase 8 - WebGPU and Android clients
+
+- Prove a browser WebAssembly build using WebGPU, including input, asset
+  delivery, and the same engine-independent simulation. Test in supported
+  browsers and document required GPU/browser capabilities and failure modes.
+- Build and package an Android client, with touch controls, lifecycle handling,
+  asset delivery, and device-specific graphics and performance testing.
+- Keep simulation and data shared across desktop, browser, and Android; adapt
+  rendering, input, and platform services without claiming feature parity
+  until the same playable route passes on each target.
+- Evaluate Bevy version, target support, SDK/toolchain, and licensing needs
+  before implementation; neither target is currently implemented or verified.
+
+**Exit:** the dungeon slice builds and runs on a WebGPU-capable browser and a
+supported Android device, with documented setup, tested controls, automated
+build/smoke coverage where feasible, and measured performance.
+
 ## Testing strategy
 
 - Unit tests: schema validation, IDs, random streams, combat math, inventory,
@@ -183,6 +200,13 @@ documented asset substitutions where exact parity is not possible.
   package smoke tests.
 - Performance probes: fixed seed/location/resolution comparisons with raw
   measurements checked into ignored local output and summarized in docs.
+- Run combat simulations and automated tests on the documented Linux compute
+  farm whenever practical. Record seeds, commands, worker, toolchain, and
+  measurements; use platform-specific machines or devices for tests the farm
+  cannot faithfully execute. On `192.168.1.59`, keep builds, Cargo cache,
+  temporary files, and checkouts under `/gpt/tbc-rust`.
+- Develop unit and integration tests alongside each gameplay increment, and
+  add repeatable performance baselines before making optimization claims.
 
 Tests must measure the behavior they claim. A generated flag or proxy value is
 not evidence that a mesh moved, a collision works, a light affects a scene, or
@@ -202,9 +226,11 @@ an NPC reached a destination.
 
 ## Immediate next actions
 
-1. Decide and document the Rust rendering/runtime boundary.
-2. Inventory the source JSON schemas used by the first dungeon slice.
-3. Create the Cargo workspace and validation harness.
-4. Select a source seed and record the first parity fixture.
-5. Implement the minimal generated room, hero, enemy, combat, loot, and save
-   route before importing broad third-party content.
+1. Extend the existing playable prototype toward a 3D dungeon vertical slice
+   with deterministic, headless gameplay tests and farm-based measurements.
+2. Port core progression and additional source data in small tested increments;
+   use permitted portable assets or placeholders pending license checks.
+3. Capture a source parity fixture when the Unreal environment is available;
+   do not treat prototype behavior as measured source parity.
+4. Evaluate and implement the WebGPU and Android targets after their platform
+   requirements are proven, sharing the simulation with the desktop client.
