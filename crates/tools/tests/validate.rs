@@ -104,3 +104,16 @@ fn encounter_benchmark_runs_and_rejects_invalid_counts() {
     assert!(!run("0").status.success());
     assert!(!run("not-a-count").status.success());
 }
+
+#[test]
+fn import_rejects_missing_arguments_and_missing_source() {
+    let exe = env!("CARGO_BIN_EXE_tbc-tools");
+    let missing_args = Command::new(exe).arg("--import-warrior").output().unwrap();
+    assert!(!missing_args.status.success());
+    let missing_source = Command::new(exe)
+        .args(["--import-warrior", "nonexistent-warrior.glb", "assets"])
+        .output()
+        .unwrap();
+    assert!(!missing_source.status.success());
+    assert!(!missing_source.stderr.is_empty());
+}

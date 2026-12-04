@@ -2,8 +2,8 @@
 
 This is an initial inventory, not an approved import list or a complete
 license audit. The proposed slice uses Mistward Castle tier 1, the Warrior,
-and one Rat enemy. No assets have been exported or copied into this repository.
-Locations were checked on the source machine on 2026-12-04.
+and one Rat enemy. Imported binary assets are local, ignored files and are not
+committed. Locations were checked on the source machine on 2026-12-04.
 
 ## Room shell: Dungeon Builder
 
@@ -33,10 +33,18 @@ Locations were checked on the source machine on 2026-12-04.
 - **License evidence:** that README licenses models in its directory under
   CC BY 4.0, with attribution to beknar; it excludes third-party Unreal
   content, weapons, and animation source packs from that license.
-- **Conversion:** inspect the GLB and its animations in the selected Bevy
-  version; validate scale, skeleton, materials, and clip timing. The source
-  game also uses retargeted clips and equipment whose licenses and conversion
-  must be checked separately. No Bevy import has been tested.
+- **Attribution:** "Warrior3" by [beknar](https://github.com/beknar/claude-ue5),
+  licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+  The imported file is unmodified. Preserve this credit and the license link
+  with any distribution; identify modifications if made.
+- **Import:** the tool checks SHA-256
+  `821ffa66753c301ce8c6ce86f94f03b66341a7f9bc01e10dff4ce88cff7a8687`
+  and copies the original into the ignored `assets\tbc\warrior3.glb`.
+  The GLB contains a scene, mesh, skin, embedded JPEG, and Tripo clips. The
+  optional Bevy preview renders its static scene; animation playback, movement
+  orientation, equipment and source scale parity are not yet implemented.
+  The source game also uses retargeted clips and equipment whose licenses
+  and conversion must be checked separately.
 
 ## Enemy: Rat
 

@@ -52,6 +52,31 @@ materials, animations, and effects can be exported from Unreal. See
 `claude-ue5\docs\godot-feasibility.md` for the source project's inventory and
 known portability risks.
 
+### Optional Warrior3 preview
+
+From the workspace root on the source machine, import the inventoried model:
+
+```powershell
+cargo run --locked -p tbc-tools -- --import-warrior "E:\code\claude-ue5\ai models\Warrior3.glb" assets
+$env:BEVY_ASSET_ROOT = (Get-Location).Path
+cargo run --locked -p tbc-client -- --warrior
+```
+
+The importer verifies the source SHA-256, never replaces a different file, and
+is safe to rerun. The resulting `assets\tbc\warrior3.glb` is ignored by Git.
+`BEVY_ASSET_ROOT` points Bevy at the workspace root (which contains `assets`);
+set it for each shell or launch environment. Without `--warrior`, the client
+uses the original placeholder. With it, load failures are shown in the HUD and
+logged; `--warrior --smoke` fails if the scene and a mesh do not load.
+The model has an 8192-pixel embedded texture, so debug loading can take a
+minute or more on software rendering; input waits until the model is ready.
+
+"Warrior3" by [beknar](https://github.com/beknar/claude-ue5) is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The preview uses
+the unmodified model; include that attribution and license link with any
+distribution. See the [asset inventory](docs/first-slice-assets.md) for
+provenance and limitations. Other local content is not covered by this license.
+
 ## Remote Linux compute farm
 
 The local LAN has six prepared Linux workers for Rust builds, deterministic
@@ -114,9 +139,9 @@ local candidates and unresolved license and export checks.
 
 The workspace validates source tables and provides an initial playable,
 3D Bevy prototype backed by an engine-independent, turn-based simulation.
-This is not the finished 3D game: the following overhead view uses placeholder floor
-tiles and cuboid characters, the combat numbers and loot are placeholders,
-and there is no asset pipeline. The workspace pins
+This is not the finished 3D game: the following overhead view uses placeholder
+floor tiles and enemy, the combat numbers and loot are placeholders, and only
+the optional Warrior3 import is available. The workspace pins
 Rust 1.84.1 and Bevy 0.14.2; its minimum Rust version is 1.84.
 
 ```powershell
@@ -135,8 +160,10 @@ cargo run --locked -p tbc-client
 In the client, use WASD or arrows to move, Space to attack an adjacent enemy,
 `.` to wait, and R to restart. Each input advances a turn: blocked moves and
 missed attacks still give the enemy a turn. Defeat the red cuboid and step on
-the gold loot to win. The cyan cuboid is the player. This uses only generated
-colored shapes; no local assets are needed. `--encounter` runs a deterministic
+the gold loot to win. The cyan cuboid is the default player. With no flags,
+only generated colored shapes are used; no local assets are needed. The
+optional Warrior3 preview is a static model and does not animate yet.
+`--encounter` runs a deterministic
 fight and loot collection headlessly using the same simulation. These rules and
 values are prototypes, not measured source combat or physics.
 The benchmark runs the same scripted encounter repeatedly, including section
