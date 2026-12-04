@@ -16,3 +16,4 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: cargo run --locked -p tbc-tools -- fixtures/dungeon-chain.json
+      - run: cargo run --locked -p tbc-tools -- --monsters fixtures/monster-tiers.json

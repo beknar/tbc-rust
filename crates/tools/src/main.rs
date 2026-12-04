@@ -14,13 +14,25 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let path = args.next().ok_or("usage: tbc-tools <dungeon-chain.json>")?;
+    let usage = "usage: tbc-tools <dungeon-chain.json> | tbc-tools --monsters <monster-tiers.json>";
+    let first = args.next().ok_or(usage)?;
+    let monsters = first == "--monsters";
+    let path = if monsters {
+        args.next().ok_or(usage)?
+    } else {
+        first
+    };
     if args.next().is_some() {
-        return Err("usage: tbc-tools <dungeon-chain.json>".into());
+        return Err(usage.into());
     }
     let json = fs::read_to_string(&path)
         .map_err(|error| format!("cannot read {}: {error}", path.to_string_lossy()))?;
-    let data = tbc_data::parse_dungeon_chain(&json)?;
-    println!("Valid dungeon chain: {} entries", data.chain.len());
+    if monsters {
+        let data = tbc_data::parse_monster_tiers(&json)?;
+        println!("Valid monster table: {} entries", data.monsters.len());
+    } else {
+        let data = tbc_data::parse_dungeon_chain(&json)?;
+        println!("Valid dungeon chain: {} entries", data.chain.len());
+    }
     Ok(())
 }

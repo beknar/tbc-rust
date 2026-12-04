@@ -107,8 +107,8 @@ local candidates and unresolved license and export checks.
 
 ## Current status
 
-The Rust workspace validates a sample of the source dungeon progression
-table. Bevy is the selected client, but no client, game simulation, or asset
+The Rust workspace validates source-format dungeon progression and monster
+tables. Bevy is the selected client, but no client, game simulation, or asset
 pipeline has been implemented yet. The initial Rust minimum is 1.75; the
 workspace pins Rust 1.75.0 for now. The client may require a newer toolchain.
 
@@ -117,6 +117,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo run --locked -p tbc-tools -- fixtures\dungeon-chain.json
+cargo run --locked -p tbc-tools -- --monsters fixtures\monster-tiers.json
 ```
 
 The fixture contains two entries from
@@ -124,7 +125,11 @@ The fixture contains two entries from
 `pipeline\unreal\905_dungeon_keys.py` consumes that table. The tool accepts
 the complete source table as well as the fixture and reports errors for
 missing fields or invalid progression. No local or third-party assets are
-needed for these commands.
+needed for these commands. The monster fixture contains the Rat entry and
+the tier multipliers from `SourceArt\random_dungeon_magic5\monster_tiers.json`;
+the validator also accepts the complete table. It validates source data, not
+the collision, movement, or attack timing measured from Unreal assets by
+`pipeline\unreal\859_rdm5_monsters_tiers.py`.
 
 For each imported asset, record its source and owner, applicable license,
 permitted engine use and redistribution, and reproducible conversion steps.
