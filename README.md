@@ -36,7 +36,7 @@ asset inputs are expected at:
 | Input | Location |
 |---|---|
 | Asset library and surveys | `I:\game assets` |
-| Fab vault downloads | `C:\Users\kestanol\Documents\code-godot\epicgames media packs\VaultCache` |
+| Fab vault downloads | `I:\game assets\3d fab library data cache` |
 | Source JSON and exported source art | `E:\code\claude-ue5\claude_ue5\SourceArt` |
 | Owner-created AI models | `E:\code\claude-ue5\ai models` |
 
