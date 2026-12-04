@@ -14,8 +14,35 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed>";
     let first = args.next().ok_or(usage)?;
+    if first == "--encounter" {
+        let start = args
+            .next()
+            .ok_or(usage)?
+            .into_string()
+            .map_err(|_| usage)?
+            .parse()?;
+        let session = args
+            .next()
+            .ok_or(usage)?
+            .into_string()
+            .map_err(|_| usage)?
+            .parse()?;
+        if args.next().is_some() {
+            return Err(usage.into());
+        }
+        let game = tbc_simulation::scripted_encounter(tbc_generation::Seeds { start, session })?;
+        if game.status() != tbc_simulation::Status::Won {
+            return Err(format!("scripted encounter ended in {:?}", game.status()).into());
+        }
+        println!(
+            "Encounter won: {} turns, {} health",
+            game.turns(),
+            game.health()
+        );
+        return Ok(());
+    }
     if first == "--section" || first == "--route" {
         let arguments = args
             .map(|arg| {
