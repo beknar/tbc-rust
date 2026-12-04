@@ -75,9 +75,12 @@ validation, deterministic combat simulations, scripted headless playability
 tests, and non-visual benchmarks. Use Xvfb or a true headless renderer for
 client tests. `pydev2` is suitable for logic and software-rendered smoke tests
 but not graphics performance comparisons; `pyburn3` has only about 5 GiB free
-and should not receive large asset caches or build artifacts. The hosts use
-different Ubuntu and Rust package versions, so reproducible project builds
-must pin the Rust toolchain and dependencies in the repository.
+on its root filesystem. On `pyburn3` (`192.168.1.59`), keep project checkouts
+and build artifacts under `/gpt/tbc-rust` rather than the root filesystem; set
+`CARGO_TARGET_DIR=/gpt/tbc-rust/target` when running Cargo. Verify free space
+before large jobs. The hosts use different Ubuntu and Rust package versions, so
+reproducible project builds must pin the Rust toolchain and dependencies in the
+repository.
 
 ## Repository guidance
 
