@@ -108,7 +108,7 @@ asset conversion, or all-world port.
 The Rust workspace validates a sample of the source dungeon progression
 table. Bevy is the selected client, but no client, game simulation, or asset
 pipeline has been implemented yet. The initial Rust minimum is 1.75; the
-client may require a newer pinned toolchain.
+workspace pins Rust 1.75.0 for now. The client may require a newer toolchain.
 
 ```powershell
 cargo fmt --all -- --check
@@ -123,3 +123,8 @@ The fixture contains two entries from
 the complete source table as well as the fixture and reports errors for
 missing fields or invalid progression. No local or third-party assets are
 needed for these commands.
+
+For each imported asset, record its source and owner, applicable license,
+permitted engine use and redistribution, and reproducible conversion steps.
+Keep restricted binaries outside Git; `.gitignore` is a safeguard, not a
+substitute for checking staged files and licenses.

@@ -14,9 +14,7 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let path = args
-        .next()
-        .ok_or("usage: tbc-tools <dungeon-chain.json>")?;
+    let path = args.next().ok_or("usage: tbc-tools <dungeon-chain.json>")?;
     if args.next().is_some() {
         return Err("usage: tbc-tools <dungeon-chain.json>".into());
     }

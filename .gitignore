@@ -5,3 +5,16 @@
 /builds/
 *.uasset
 *.umap
+*.fbx
+*.glb
+*.gltf
+*.blend
+*.png
+*.jpg
+*.jpeg
+*.wav
+*.mp3
+*.ogg
+*.mp4
+*.zip
+*.7z
