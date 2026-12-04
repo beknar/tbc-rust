@@ -5,6 +5,11 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 
+mod monsters;
+pub use monsters::{
+    parse_monster_tiers, Monster, MonsterAbility, MonsterTable, MonsterTableError, TierMultipliers,
+};
+
 /// Ordered dungeon progression from `SourceArt/dungeons/chain.json`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
