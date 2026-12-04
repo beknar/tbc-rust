@@ -52,6 +52,33 @@ materials, animations, and effects can be exported from Unreal. See
 `claude-ue5\docs\godot-feasibility.md` for the source project's inventory and
 known portability risks.
 
+## Remote Linux compute farm
+
+The local LAN has six prepared Linux workers for Rust builds, deterministic
+simulation, headless playability tests, and CI-style checks:
+
+| Address | Hostname | OS | CPU | RAM | Root free | Vulkan device |
+|---|---|---|---:|---:|---:|---|
+| `192.168.1.58` | `pyburn2` | Ubuntu 24.04.2 | 4 | 29.3 GiB | 112 GiB | AMD Radeon Vega 3 |
+| `192.168.1.59` | `pyburn3` | Ubuntu 25.04 | 4 | 14.1 GiB | 5.0 GiB | Intel HD Graphics 4600 |
+| `192.168.1.60` | `pyburn4` | Ubuntu 24.04.4 | 4 | 15.5 GiB | 74 GiB | Intel HD Graphics 530 |
+| `192.168.1.61` | `pyburn5` | Ubuntu 24.04.4 | 4 | 31.2 GiB | 35 GiB | Intel HD Graphics 530 |
+| `192.168.1.32` | `pydev1` | Ubuntu 24.04.2 | 4 | 30.3 GiB | 77 GiB | AMD Radeon R7E |
+| `192.168.1.33` | `pydev2` | Ubuntu 24.04.4 | 2 | 15.1 GiB | 44 GiB | llvmpipe software Vulkan |
+
+Each worker has Rust/Cargo, Rustfmt, Clippy, GCC/build tools, `pkg-config`,
+Git, Xvfb, Mesa Vulkan drivers, and `vulkan-tools`. Smoke checks confirmed a
+native Rust compile, Xvfb startup, and Vulkan device discovery on every host.
+
+Use the farm for `cargo check`, `cargo build`, `cargo test`, Clippy, data
+validation, deterministic combat simulations, scripted headless playability
+tests, and non-visual benchmarks. Use Xvfb or a true headless renderer for
+client tests. `pydev2` is suitable for logic and software-rendered smoke tests
+but not graphics performance comparisons; `pyburn3` has only about 5 GiB free
+and should not receive large asset caches or build artifacts. The hosts use
+different Ubuntu and Rust package versions, so reproducible project builds
+must pin the Rust toolchain and dependencies in the repository.
+
 ## Repository guidance
 
 See [`AGENTS.md`](AGENTS.md) for migration boundaries, Rust conventions,
