@@ -113,9 +113,10 @@ local candidates and unresolved license and export checks.
 ## Current status
 
 The workspace validates source tables and provides an initial playable,
-top-down Bevy prototype backed by an engine-independent, turn-based simulation.
-This is not the finished 3D game: the rooms, characters, combat numbers and
-loot are placeholders, and there is no asset pipeline. The workspace pins
+3D Bevy prototype backed by an engine-independent, turn-based simulation.
+This is not the finished 3D game: the following overhead view uses placeholder floor
+tiles and cuboid characters, the combat numbers and loot are placeholders,
+and there is no asset pipeline. The workspace pins
 Rust 1.84.1 and Bevy 0.14.2; its minimum Rust version is 1.84.
 
 ```powershell
@@ -132,8 +133,8 @@ cargo run --locked -p tbc-client
 
 In the client, use WASD or arrows to move, Space to attack an adjacent enemy,
 `.` to wait, and R to restart. Each input advances a turn: blocked moves and
-missed attacks still give the enemy a turn. Defeat the red square and step on
-the gold square to win. The cyan square is the player. This uses only generated
+missed attacks still give the enemy a turn. Defeat the red cuboid and step on
+the gold loot to win. The cyan cuboid is the player. This uses only generated
 colored shapes; no local assets are needed. `--encounter` runs a deterministic
 fight and loot collection headlessly using the same simulation. These rules and
 values are prototypes, not measured source combat or physics.

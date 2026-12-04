@@ -1,10 +1,11 @@
 use bevy::app::AppExit;
+use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 use bevy::window::{WindowPlugin, WindowResolution};
 use tbc_generation::{Point, Seeds, SECTION_TILES};
 use tbc_simulation::{Action, Direction, Game, Status};
 
-const TILE: f32 = 9.0;
+const TILE: f32 = 1.0;
 const SEEDS: Seeds = Seeds {
     start: 20261011,
     session: 13422,
@@ -20,13 +21,15 @@ struct Session {
 struct Repeat(Timer);
 
 #[derive(Component)]
-enum ActorSprite {
+enum ActorVisual {
     Player,
     Monster,
     Loot,
 }
 #[derive(Component)]
 struct Hud;
+#[derive(Component)]
+struct FollowCamera;
 
 fn main() {
     let smoke = std::env::args().skip(1).any(|arg| arg == "--smoke");
@@ -53,72 +56,98 @@ fn main() {
     app.run();
 }
 
-fn tile_position(point: Point, z: f32) -> Vec3 {
+fn tile_position(point: Point, height: f32) -> Vec3 {
     let half = SECTION_TILES as f32 * TILE / 2.0;
     Vec3::new(
         point.x as f32 * TILE - half + TILE / 2.0,
-        point.y as f32 * TILE - half + TILE / 2.0,
-        z,
+        height,
+        half - point.y as f32 * TILE - TILE / 2.0,
     )
 }
 
-fn sprite(color: Color, size: f32, position: Point, z: f32) -> SpriteBundle {
-    SpriteBundle {
-        sprite: Sprite {
-            color,
-            custom_size: Some(Vec2::splat(size)),
-            ..default()
-        },
-        transform: Transform::from_translation(tile_position(position, z)),
-        ..default()
-    }
+fn camera_transform(player: Point) -> Transform {
+    let target = tile_position(player, 0.0);
+    Transform::from_translation(target + Vec3::new(0.0, 18.0, 14.0)).looking_at(target, Vec3::Y)
 }
 
-fn setup(mut commands: Commands, session: Res<Session>) {
-    commands.spawn(Camera2dBundle::default());
+fn setup(
+    mut commands: Commands,
+    session: Res<Session>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    commands.spawn((
+        Camera3dBundle {
+            tonemapping: Tonemapping::Reinhard,
+            projection: OrthographicProjection {
+                scaling_mode: bevy::render::camera::ScalingMode::FixedVertical(22.0),
+                ..default()
+            }
+            .into(),
+            transform: camera_transform(session.game.player()),
+            ..default()
+        },
+        FollowCamera,
+    ));
+    commands.insert_resource(AmbientLight {
+        color: Color::WHITE,
+        brightness: 10000.0,
+    });
+    let floor_mesh = meshes.add(Cuboid::new(TILE - 0.03, 0.1, TILE - 0.03));
+    let actor_mesh = meshes.add(Cuboid::new(0.7, 1.0, 0.7));
+    let loot_mesh = meshes.add(Cuboid::new(0.5, 0.3, 0.5));
+    let floor_material = materials.add(Color::srgb(0.30, 0.32, 0.36));
+    let player_material = materials.add(Color::srgb(0.25, 0.85, 1.0));
+    let enemy_material = materials.add(Color::srgb(0.95, 0.25, 0.25));
+    let loot_material = materials.add(Color::srgb(1.0, 0.85, 0.1));
     for y in 0..SECTION_TILES {
         for x in 0..SECTION_TILES {
             let point = Point { x, y };
             if session.game.section().is_walkable(point) {
-                commands.spawn(sprite(
-                    Color::srgb(0.30, 0.32, 0.36),
-                    TILE - 0.5,
-                    point,
-                    0.0,
-                ));
+                commands.spawn(PbrBundle {
+                    mesh: floor_mesh.clone(),
+                    material: floor_material.clone(),
+                    transform: Transform::from_translation(tile_position(point, 0.0)),
+                    ..default()
+                });
             }
         }
     }
     commands.spawn((
-        sprite(
-            Color::srgb(0.25, 0.85, 1.0),
-            TILE,
-            session.game.player(),
-            1.0,
-        ),
-        ActorSprite::Player,
+        PbrBundle {
+            mesh: actor_mesh.clone(),
+            material: player_material,
+            transform: Transform::from_translation(tile_position(session.game.player(), 0.55)),
+            ..default()
+        },
+        ActorVisual::Player,
     ));
     commands.spawn((
-        sprite(
-            Color::srgb(0.95, 0.25, 0.25),
-            TILE,
-            session
-                .game
-                .enemy()
-                .expect("new encounter has an enemy")
-                .position,
-            1.0,
-        ),
-        ActorSprite::Monster,
+        PbrBundle {
+            mesh: actor_mesh,
+            material: enemy_material,
+            transform: Transform::from_translation(tile_position(
+                session
+                    .game
+                    .enemy()
+                    .expect("new encounter has an enemy")
+                    .position,
+                0.55,
+            )),
+            ..default()
+        },
+        ActorVisual::Monster,
     ));
-    let mut loot_sprite = sprite(
-        Color::srgb(1.0, 0.85, 0.1),
-        TILE,
-        session.game.player(),
-        1.0,
-    );
-    loot_sprite.visibility = Visibility::Hidden;
-    commands.spawn((loot_sprite, ActorSprite::Loot));
+    commands.spawn((
+        PbrBundle {
+            mesh: loot_mesh,
+            material: loot_material,
+            transform: Transform::from_translation(tile_position(session.game.player(), 0.2)),
+            visibility: Visibility::Hidden,
+            ..default()
+        },
+        ActorVisual::Loot,
+    ));
     commands.spawn((
         TextBundle::from_section(
             "",
@@ -133,7 +162,8 @@ fn setup(mut commands: Commands, session: Res<Session>) {
             left: Val::Px(12.0),
             top: Val::Px(8.0),
             ..default()
-        }),
+        })
+        .with_background_color(Color::srgba(0.0, 0.0, 0.0, 0.8)),
         Hud,
     ));
 }
@@ -201,18 +231,20 @@ fn handle_input(
 
 fn render_state(
     session: Res<Session>,
-    mut actors: Query<(&ActorSprite, &mut Transform, &mut Visibility)>,
+    mut actors: Query<(&ActorVisual, &mut Transform, &mut Visibility), Without<FollowCamera>>,
+    mut camera: Query<&mut Transform, (With<FollowCamera>, Without<ActorVisual>)>,
     mut hud: Query<&mut Text, With<Hud>>,
 ) {
     let game = &session.game;
+    *camera.single_mut() = camera_transform(game.player());
     for (actor, mut transform, mut visibility) in &mut actors {
-        let point = match actor {
-            ActorSprite::Player => Some(game.player()),
-            ActorSprite::Monster => game.enemy().map(|enemy| enemy.position),
-            ActorSprite::Loot => game.loot(),
+        let (point, height) = match actor {
+            ActorVisual::Player => (Some(game.player()), 0.55),
+            ActorVisual::Monster => (game.enemy().map(|enemy| enemy.position), 0.55),
+            ActorVisual::Loot => (game.loot(), 0.2),
         };
         *visibility = if let Some(point) = point {
-            transform.translation = tile_position(point, 2.0);
+            transform.translation = tile_position(point, height);
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -244,6 +276,25 @@ fn smoke_exit(time: Res<Time>, mut timer: ResMut<SmokeTimer>, mut exit: EventWri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tile_coordinates_map_north_to_negative_z() {
+        let origin = tile_position(Point { x: 40, y: 40 }, 0.55);
+        assert_eq!(
+            tile_position(Point { x: 41, y: 40 }, 0.55) - origin,
+            Vec3::X
+        );
+        assert_eq!(
+            tile_position(Point { x: 40, y: 41 }, 0.55) - origin,
+            Vec3::NEG_Z
+        );
+        assert_eq!(origin.y, 0.55);
+        assert_eq!(
+            camera_transform(Point { x: 41, y: 40 }).translation
+                - camera_transform(Point { x: 40, y: 40 }).translation,
+            Vec3::X
+        );
+    }
 
     #[test]
     fn maps_controls_to_simulation_actions() {
