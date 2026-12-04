@@ -128,6 +128,7 @@ cargo run --locked -p tbc-tools -- --monsters fixtures\monster-tiers.json
 cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
 cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
 cargo run --locked -p tbc-tools -- --encounter 20261011 13422
+cargo run --release --locked -p tbc-tools -- --bench-encounter 20261011 13422 1000
 cargo run --locked -p tbc-client
 ```
 
@@ -138,6 +139,16 @@ the gold loot to win. The cyan cuboid is the player. This uses only generated
 colored shapes; no local assets are needed. `--encounter` runs a deterministic
 fight and loot collection headlessly using the same simulation. These rules and
 values are prototypes, not measured source combat or physics.
+The benchmark runs the same scripted encounter repeatedly, including section
+generation and pathfinding, and reports total and mean wall-clock nanoseconds.
+Use a release build, record the worker, toolchain, seeds, iteration count and
+host load when comparing runs, and do not treat these timings as renderer or
+Unreal parity measurements. The start section currently ignores the session
+seed; repeating this benchmark is not a survey of different layouts.
+On 2026-12-04, `192.168.1.59` (Intel i5-4570T, Rust 1.84.1, Linux
+6.14.0-32-generic) ran the command above in 72,107,921 ns and 66,077,443 ns
+across two runs. The preceding one-minute load averages were 0.30 and 0.75;
+these shared-host samples are an initial baseline, not a performance guarantee.
 The client needs a graphical desktop and a compatible graphics driver; on
 Linux, `xvfb-run -a cargo run --locked -p tbc-client -- --smoke` performs a
 bounded window-startup smoke test when Xvfb and a Vulkan driver are available.

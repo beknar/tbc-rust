@@ -87,3 +87,20 @@ fn scripted_encounter_completes_repeatably() {
     assert_eq!(first.stdout, run().stdout);
     assert!(String::from_utf8_lossy(&first.stdout).contains("Encounter won"));
 }
+
+#[test]
+fn encounter_benchmark_runs_and_rejects_invalid_counts() {
+    let run = |count: &str| {
+        Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
+            .args(["--bench-encounter", "20261011", "13422", count])
+            .output()
+            .unwrap()
+    };
+    let valid = run("2");
+    assert!(valid.status.success());
+    let output = String::from_utf8(valid.stdout).unwrap();
+    assert!(output.contains("start=20261011 session=13422 iterations=2"));
+    assert!(output.contains("turns=15 health=84"));
+    assert!(!run("0").status.success());
+    assert!(!run("not-a-count").status.success());
+}
