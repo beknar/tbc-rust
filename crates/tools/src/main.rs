@@ -2,6 +2,7 @@ use std::error::Error;
 use std::ffi::OsString;
 use std::fs;
 use std::process::ExitCode;
+use std::time::Instant;
 
 fn main() -> ExitCode {
     match run(std::env::args_os().skip(1)) {
@@ -14,9 +15,9 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations>";
     let first = args.next().ok_or(usage)?;
-    if first == "--encounter" {
+    if first == "--encounter" || first == "--bench-encounter" {
         let start = args
             .next()
             .ok_or(usage)?
@@ -29,12 +30,44 @@ fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
             .into_string()
             .map_err(|_| usage)?
             .parse()?;
+        let iterations: u32 = if first == "--bench-encounter" {
+            let count = args
+                .next()
+                .ok_or(usage)?
+                .into_string()
+                .map_err(|_| usage)?
+                .parse()?;
+            if count == 0 {
+                return Err("benchmark iterations must be greater than zero".into());
+            }
+            count
+        } else {
+            1
+        };
         if args.next().is_some() {
             return Err(usage.into());
         }
-        let game = tbc_simulation::scripted_encounter(tbc_generation::Seeds { start, session })?;
-        if game.status() != tbc_simulation::Status::Won {
-            return Err(format!("scripted encounter ended in {:?}", game.status()).into());
+        let seeds = tbc_generation::Seeds { start, session };
+        let timer = Instant::now();
+        let mut last = None;
+        for _ in 0..iterations {
+            let game = tbc_simulation::scripted_encounter(std::hint::black_box(seeds))?;
+            if game.status() != tbc_simulation::Status::Won {
+                return Err(format!("scripted encounter ended in {:?}", game.status()).into());
+            }
+            last = Some(std::hint::black_box(game));
+        }
+        let elapsed = timer.elapsed();
+        let game = last.expect("at least one encounter is required");
+        if first == "--bench-encounter" {
+            println!(
+                "Encounter benchmark: start={start} session={session} iterations={iterations} elapsed_ns={} mean_ns={} turns={} health={}",
+                elapsed.as_nanos(),
+                elapsed.as_nanos() / u128::from(iterations),
+                game.turns(),
+                game.health()
+            );
+            return Ok(());
         }
         println!(
             "Encounter won: {} turns, {} health",
