@@ -1,0 +1,8 @@
+[package]
+name = "tbc-tools"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+tbc-data = { path = "../data" }
