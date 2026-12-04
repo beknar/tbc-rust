@@ -1,10 +1,10 @@
 [workspace]
-members = ["crates/data", "crates/generation", "crates/tools"]
+members = ["crates/client", "crates/data", "crates/generation", "crates/simulation", "crates/tools"]
 resolver = "2"
 
 [workspace.package]
 edition = "2021"
-rust-version = "1.75"
+rust-version = "1.84"
 
 [workspace.dependencies]
 serde = { version = "=1.0.217", features = ["derive"] }

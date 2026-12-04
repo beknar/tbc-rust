@@ -69,6 +69,8 @@ simulation, headless playability tests, and CI-style checks:
 Each worker has Rust/Cargo, Rustfmt, Clippy, GCC/build tools, `pkg-config`,
 Git, Xvfb, Mesa Vulkan drivers, and `vulkan-tools`. Smoke checks confirmed a
 native Rust compile, Xvfb startup, and Vulkan device discovery on every host.
+The packaged Rust on most workers is older than this workspace's pinned
+toolchain; those workers need Rust 1.84.1 before building the current workspace.
 
 Use the farm for `cargo check`, `cargo build`, `cargo test`, Clippy, data
 validation, deterministic combat simulations, scripted headless playability
@@ -77,8 +79,11 @@ client tests. `pydev2` is suitable for logic and software-rendered smoke tests
 but not graphics performance comparisons; `pyburn3` has only about 5 GiB free
 on its root filesystem. On `pyburn3` (`192.168.1.59`), keep project checkouts
 and build artifacts under `/gpt/tbc-rust` rather than the root filesystem; set
-`CARGO_TARGET_DIR=/gpt/tbc-rust/target` when running Cargo. Verify free space
-before large jobs. The hosts use different Ubuntu and Rust package versions, so
+`CARGO_TARGET_DIR=/gpt/tbc-rust/target` when running Cargo. Put `CARGO_HOME` and
+`TMPDIR` under `/gpt/tbc-rust` as well to keep dependency downloads and
+temporary build files off the nearly full root filesystem. Create those
+directories before running Cargo. Verify free space before large jobs. The
+hosts use different Ubuntu and Rust package versions, so
 reproducible project builds must pin the Rust toolchain and dependencies in the
 repository.
 
@@ -107,11 +112,11 @@ local candidates and unresolved license and export checks.
 
 ## Current status
 
-The Rust workspace validates source-format dungeon progression and monster
-tables and generates a headless prototype section. Bevy is the selected client,
-but no client, game simulation, or asset
-pipeline has been implemented yet. The initial Rust minimum is 1.75; the
-workspace pins Rust 1.75.0 for now. The client may require a newer toolchain.
+The workspace validates source tables and provides an initial playable,
+top-down Bevy prototype backed by an engine-independent, turn-based simulation.
+This is not the finished 3D game: the rooms, characters, combat numbers and
+loot are placeholders, and there is no asset pipeline. The workspace pins
+Rust 1.84.1 and Bevy 0.14.2; its minimum Rust version is 1.84.
 
 ```powershell
 cargo fmt --all -- --check
@@ -121,7 +126,20 @@ cargo run --locked -p tbc-tools -- fixtures\dungeon-chain.json
 cargo run --locked -p tbc-tools -- --monsters fixtures\monster-tiers.json
 cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
 cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
+cargo run --locked -p tbc-tools -- --encounter 20261011 13422
+cargo run --locked -p tbc-client
 ```
+
+In the client, use WASD or arrows to move, Space to attack an adjacent enemy,
+`.` to wait, and R to restart. Each input advances a turn: blocked moves and
+missed attacks still give the enemy a turn. Defeat the red square and step on
+the gold square to win. The cyan square is the player. This uses only generated
+colored shapes; no local assets are needed. `--encounter` runs a deterministic
+fight and loot collection headlessly using the same simulation. These rules and
+values are prototypes, not measured source combat or physics.
+The client needs a graphical desktop and a compatible graphics driver; on
+Linux, `xvfb-run -a cargo run --locked -p tbc-client -- --smoke` performs a
+bounded window-startup smoke test when Xvfb and a Vulkan driver are available.
 
 The fixture contains two entries from
 `claude_ue5\SourceArt\dungeons\chain.json`; the source's

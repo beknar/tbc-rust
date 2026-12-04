@@ -73,3 +73,17 @@ fn route_command_outputs_a_repeatable_route() {
     assert!(text.starts_with("Prototype route: "));
     assert!(text.lines().last().unwrap().starts_with("0,"));
 }
+
+#[test]
+fn scripted_encounter_completes_repeatably() {
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
+            .args(["--encounter", "20261011", "13422"])
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(first.status.success());
+    assert_eq!(first.stdout, run().stdout);
+    assert!(String::from_utf8_lossy(&first.stdout).contains("Encounter won"));
+}

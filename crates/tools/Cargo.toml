@@ -7,3 +7,4 @@ rust-version.workspace = true
 [dependencies]
 tbc-data = { path = "../data" }
 tbc-generation = { path = "../generation" }
+tbc-simulation = { path = "../simulation" }
