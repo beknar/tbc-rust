@@ -79,8 +79,11 @@ client tests. `pydev2` is suitable for logic and software-rendered smoke tests
 but not graphics performance comparisons; `pyburn3` has only about 5 GiB free
 on its root filesystem. On `pyburn3` (`192.168.1.59`), keep project checkouts
 and build artifacts under `/gpt/tbc-rust` rather than the root filesystem; set
-`CARGO_TARGET_DIR=/gpt/tbc-rust/target` when running Cargo. Verify free space
-before large jobs. The hosts use different Ubuntu and Rust package versions, so
+`CARGO_TARGET_DIR=/gpt/tbc-rust/target` when running Cargo. Put `CARGO_HOME` and
+`TMPDIR` under `/gpt/tbc-rust` as well to keep dependency downloads and
+temporary build files off the nearly full root filesystem. Create those
+directories before running Cargo. Verify free space before large jobs. The
+hosts use different Ubuntu and Rust package versions, so
 reproducible project builds must pin the Rust toolchain and dependencies in the
 repository.
 
