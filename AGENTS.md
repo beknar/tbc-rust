@@ -100,4 +100,3 @@ has data structures or placeholder rendering.
   output at once.
 - If an asset or behavior cannot be verified locally, state that limitation in
   the relevant documentation and plan rather than inventing certainty.
-

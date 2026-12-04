@@ -72,4 +72,3 @@ asset conversion, or all-world port.
 
 The destination repository is being initialized. No Rust runtime or asset
 pipeline has been implemented yet.
-
