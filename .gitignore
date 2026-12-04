@@ -1,0 +1,7 @@
+/target/
+/assets/
+/exports/
+/captures/
+/builds/
+*.uasset
+*.umap

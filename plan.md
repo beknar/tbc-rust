@@ -35,16 +35,20 @@ project targets Rust and must make its own engine and renderer decision.
 
 ### Gate 1: engine/runtime boundary
 
-Choose the Rust runtime approach before building content:
+**Decision:** use a Rust-native Bevy client with engine-independent Rust
+simulation and data. The user selected this approach. Bevy supports Windows
+and Linux, 3D rendering, animation, UI, audio, glTF loading, and headless
+application configurations. Collision and physics need an evaluated compatible
+library or implementation; procedural instancing, packaging, and performance
+must be proven in the vertical slice. Unreal materials and Niagara effects
+must be rebuilt, and local assets must be licensed and converted first.
 
-- a Rust-native game framework/renderer;
-- Rust simulation integrated with an existing renderer/engine; or
-- a Rust tool/runtime that keeps a separate engine.
-
-Evaluate the options against Windows support, 3D rendering, animation,
-collision/physics, UI, audio, asset import, headless testing, packaging, and
-the ability to render procedural instancing efficiently. Record the decision
-and its tradeoffs in this file before implementing engine-specific systems.
+Godot with Rust could provide a mature editor and 3D tooling, but adds a
+separate engine/runtime and Rust integration boundary. Retaining Unreal would
+preserve more content and workflows, but would not meet the goal of replacing
+its runtime with a Rust-native game. Neither alternative eliminates asset,
+licensing, or automated-test work. Bevy's version and required toolchain will
+be selected and pinned when the client is implemented.
 
 ### Gate 2: asset and license inventory
 

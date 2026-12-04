@@ -1,0 +1,23 @@
+{
+  "_doc": "Two entries from claude_ue5/SourceArt/dungeons/chain.json, for source-format validation.",
+  "chain": [
+    {
+      "key": "",
+      "level": "mistward_castle",
+      "town": "Brokenspire",
+      "title": "Mistward Castle",
+      "key_item": "",
+      "map_item": ""
+    },
+    {
+      "key": "vel_morrath",
+      "level": "vel_morrath",
+      "town": "Vel Morrath",
+      "title": "the Catacombs of Vel Morrath",
+      "key_item": "Catacomb Key",
+      "map_item": "Map to Vel Morrath",
+      "key_looks": "A black iron key with a skull for its bow: it opens the stair beneath Vel Morrath's cathedral, and no other door.",
+      "map_looks": "The road from Brokenspire to the holy city of Vel Morrath, inked on vellum."
+    }
+  ]
+}

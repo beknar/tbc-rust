@@ -105,5 +105,21 @@ asset conversion, or all-world port.
 
 ## Current status
 
-The destination repository is being initialized. No Rust runtime or asset
-pipeline has been implemented yet.
+The Rust workspace validates a sample of the source dungeon progression
+table. Bevy is the selected client, but no client, game simulation, or asset
+pipeline has been implemented yet. The initial Rust minimum is 1.75; the
+client may require a newer pinned toolchain.
+
+```powershell
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets --locked -- -D warnings
+cargo test --workspace --locked
+cargo run --locked -p tbc-tools -- fixtures\dungeon-chain.json
+```
+
+The fixture contains two entries from
+`claude_ue5\SourceArt\dungeons\chain.json`; the source's
+`pipeline\unreal\905_dungeon_keys.py` consumes that table. The tool accepts
+the complete source table as well as the fixture and reports errors for
+missing fields or invalid progression. No local or third-party assets are
+needed for these commands.
