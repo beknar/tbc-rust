@@ -10,7 +10,7 @@ use super::{
 };
 use crate::Status;
 
-/// Failure to move a real-time world through an explicitly selected portal.
+/// Failure to advance the world or move through a portal.
 #[derive(Debug)]
 pub enum WorldError {
     Game(RealtimeError),
