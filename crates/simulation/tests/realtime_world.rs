@@ -261,6 +261,90 @@ fn round_trips_work_on_every_edge_for_multiple_seeds() {
 }
 
 #[test]
+fn movement_crosses_portals_only_at_the_outer_boundary() {
+    let mut config = prototype_enemy_config();
+    config.aggro_distance = 0.0;
+    for edge in 0..4 {
+        let mut world = RealtimeWorld::with_enemy_config(SEEDS, config).unwrap();
+        let mut actions = Vec::new();
+        let last = tbc_generation::SECTION_TILES - 1;
+        let portal = *world
+            .current()
+            .section()
+            .portals
+            .iter()
+            .find(|p| match edge {
+                0 => p.x == 0,
+                1 => p.x == last,
+                2 => p.y == 0,
+                _ => p.y == last,
+            })
+            .unwrap();
+        let destination = world
+            .current()
+            .section()
+            .portal_destination((0, 0), portal)
+            .unwrap();
+        walk(&mut world, &mut actions, portal, false);
+        assert_eq!(world.coord(), (0, 0));
+        let direction = match edge {
+            0 => Vec2::new(-1.0, 0.0),
+            1 => Vec2::new(1.0, 0.0),
+            2 => Vec2::new(0.0, -1.0),
+            _ => Vec2::new(0.0, 1.0),
+        };
+        apply(
+            &mut world,
+            &mut actions,
+            Action::Step(Input {
+                movement: direction,
+                attack: false,
+            }),
+        );
+        assert_eq!(world.coord(), (0, 0));
+        for _ in 0..100 {
+            if world.coord() != (0, 0) {
+                break;
+            }
+            apply(
+                &mut world,
+                &mut actions,
+                Action::Step(Input {
+                    movement: direction,
+                    attack: false,
+                }),
+            );
+        }
+        assert_eq!(world.coord(), destination.section);
+        assert_eq!(tile(world.current().player()), destination.portal);
+        for _ in 0..100 {
+            if world.coord() == (0, 0) {
+                break;
+            }
+            apply(
+                &mut world,
+                &mut actions,
+                Action::Step(Input {
+                    movement: Vec2::new(-direction.x, -direction.y),
+                    attack: false,
+                }),
+            );
+        }
+        assert_eq!(world.coord(), (0, 0));
+        assert_eq!(tile(world.current().player()), portal);
+        let mut replay = RealtimeWorld::with_enemy_config(SEEDS, config).unwrap();
+        for action in actions {
+            match action {
+                Action::Step(input) => replay.step(input).unwrap(),
+                Action::Enter(portal) => replay.enter_portal(portal).unwrap(),
+            }
+        }
+        assert_eq!(replay.coord(), world.coord());
+        assert_eq!(replay.current().player(), world.current().player());
+        assert_eq!(replay.current().tick(), world.current().tick());
+    }
+}
+#[test]
 fn damaged_enemy_is_paused_while_in_another_section() {
     let mut config = prototype_enemy_config();
     config.aggro_distance = 0.0;

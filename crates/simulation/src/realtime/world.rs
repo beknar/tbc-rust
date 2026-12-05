@@ -2,10 +2,11 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use tbc_generation::{Point, PortalError, Seeds};
+use tbc_generation::{Point, PortalError, Seeds, SECTION_TILES};
 
 use super::{
     centre, prototype_enemy_config, tile, EnemyConfig, Input, RealtimeError, RealtimeGame,
+    ACTOR_RADIUS, TILE_SIZE_CM,
 };
 use crate::Status;
 
@@ -81,9 +82,25 @@ impl RealtimeWorld {
         self.visited.len() + 1
     }
 
-    /// Apply one fixed tick to the active section.
-    pub fn step(&mut self, input: Input) -> Result<(), RealtimeError> {
-        self.current.step(input)
+    /// Apply one fixed tick, crossing an open edge when movement reaches it.
+    /// As with the underlying encounter, an error can follow a partial tick.
+    pub fn step(&mut self, input: Input) -> Result<(), WorldError> {
+        self.current.step(input).map_err(WorldError::Game)?;
+        if self.current.status != Status::Playing {
+            return Ok(());
+        }
+        let player = self.current.player();
+        let portal = tile(player);
+        let last = SECTION_TILES - 1;
+        let extent = SECTION_TILES as f64 * TILE_SIZE_CM;
+        let outward = (portal.x == 0 && input.movement.x < 0.0 && player.x <= ACTOR_RADIUS)
+            || (portal.x == last && input.movement.x > 0.0 && player.x >= extent - ACTOR_RADIUS)
+            || (portal.y == 0 && input.movement.y < 0.0 && player.y <= ACTOR_RADIUS)
+            || (portal.y == last && input.movement.y > 0.0 && player.y >= extent - ACTOR_RADIUS);
+        if outward && self.current.section.portals.contains(&portal) {
+            self.enter_portal(portal)?;
+        }
+        Ok(())
     }
 
     /// Enter an adjacent section from the player's current portal tile.
