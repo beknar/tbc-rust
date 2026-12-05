@@ -45,7 +45,8 @@ test without licensed assets on shared machines unless explicitly permitted.
 
 ## Ordered PRs
 
-- [x] **00 — Execution plan and Windows release builds:** publish and review
+- [x] **00 — Execution plan and Windows release builds**
+  ([PR #24](https://github.com/beknar/tbc-rust/pull/24)): publish and review
   this plan and add a Windows release-executable workflow. Linux release
   builds run on the designated farm worker. A successful build alone does not
   establish that either executable is a complete shipping package.
