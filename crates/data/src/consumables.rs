@@ -13,7 +13,7 @@ pub struct ConsumableTable {
 }
 
 /// One definition from `random_dungeon_magic4/items.json`.
-#[derive(Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Consumable {
     pub name: String,
@@ -25,7 +25,7 @@ pub struct Consumable {
 }
 
 /// Supported kinds in the source's level-4 item importer.
-#[derive(Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
 #[serde(rename_all = "lowercase")]
 pub enum ConsumableKind {
     Healing,
