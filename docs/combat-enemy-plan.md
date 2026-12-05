@@ -32,8 +32,9 @@ broader migration plan.
 
 ## PRs and acceptance
 
-- [ ] **00 — Reviewed plan:** publish this plan, identify dependencies and
-  unknowns, and build the merged Linux and Windows release executables.
+- [x] **00 — Reviewed plan** ([PR #31](https://github.com/beknar/tbc-rust/pull/31)):
+  publish this plan, identify dependencies and unknowns, and build the merged
+  Linux and Windows release executables.
 - [ ] **01 — Player melee rules:** implement and test input validation,
   distance/radius/arc and vertical-span hit boundaries, including close
   targets, zero direction, dead targets and multiple targets. Cover the
