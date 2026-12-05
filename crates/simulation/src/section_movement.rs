@@ -159,7 +159,10 @@ impl SectionMovement {
     /// Advance exactly one configured interval with one input, or leave state
     /// unchanged on error. Input is a dimensionless direction/magnitude.
     pub fn step(&mut self, input: Vec2, gait: Gait) -> Result<(), SectionMovementError> {
-        let next_tick = self.tick.checked_add(1).ok_or(SectionMovementError::TickOverflow)?;
+        let next_tick = self
+            .tick
+            .checked_add(1)
+            .ok_or(SectionMovementError::TickOverflow)?;
         let speed = match gait {
             Gait::Walk => self.config.walk_speed_cm_s,
             Gait::Run => self.config.run_speed_cm_s,
