@@ -116,4 +116,10 @@ fn import_rejects_missing_arguments_and_missing_source() {
         .unwrap();
     assert!(!missing_source.status.success());
     assert!(!missing_source.stderr.is_empty());
+    let missing_directory = Command::new(exe)
+        .args(["--import-owned-models", "nonexistent-models", "assets"])
+        .output()
+        .unwrap();
+    assert!(!missing_directory.status.success());
+    assert!(String::from_utf8_lossy(&missing_directory.stderr).contains("cannot read"));
 }

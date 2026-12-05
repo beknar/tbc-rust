@@ -18,19 +18,27 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root> | --import-owned-models <source-directory> <asset-root>";
     let first = args.next().ok_or(usage)?;
-    if first == "--import-warrior" {
+    if first == "--import-warrior" || first == "--import-owned-models" {
         let source = args.next().ok_or(usage)?;
         let root = args.next().ok_or(usage)?;
         if args.next().is_some() {
             return Err(usage.into());
         }
-        import::warrior(Path::new(&source), Path::new(&root))?;
-        println!(
-            "Verified Warrior3 at {}",
-            Path::new(&root).join("tbc").join("warrior3.glb").display()
-        );
+        if first == "--import-warrior" {
+            import::warrior(Path::new(&source), Path::new(&root))?;
+            println!(
+                "Verified Warrior3 at {}",
+                Path::new(&root).join("tbc").join("warrior3.glb").display()
+            );
+        } else {
+            let count = import::owned_models(Path::new(&source), Path::new(&root))?;
+            println!(
+                "Verified {count} source-used models in {}",
+                Path::new(&root).join("tbc").display()
+            );
+        }
         return Ok(());
     }
     if first == "--encounter" || first == "--bench-encounter" {
