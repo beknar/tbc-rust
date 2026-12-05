@@ -15,5 +15,7 @@ loot. Pickups in a world do not end the run; the standalone `RealtimeGame`
 retains its existing win-on-pickup behavior. World state is not saved to disk.
 The Bevy client defaults to the standalone encounter. Run `tbc-client --world`
 for the multi-section prototype: the floor and camera follow the active section,
-and R starts a new world. Geometry and actors are still placeholders. Inventory,
-real loot, disk saves and source parity remain future work.
+and R starts a new world. Geometry and actors are still placeholders. An
+[opt-in consumable mode](realtime-consumables.md) connects source-format data
+to prototype loot and HUD counts; source container loot, disk saves and parity
+remain future work.

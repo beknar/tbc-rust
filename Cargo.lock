@@ -2982,6 +2982,7 @@ name = "tbc-client"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "tbc-data",
  "tbc-generation",
  "tbc-simulation",
 ]

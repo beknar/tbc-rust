@@ -6,9 +6,12 @@ use bevy::prelude::*;
 use bevy::scene::{SceneInstance, SceneSpawner};
 use bevy::window::{WindowPlugin, WindowResolution};
 use std::time::Duration;
+use tbc_data::{parse_consumable_tiers, parse_consumables};
 use tbc_generation::{Point, Section, Seeds, SECTION_TILES};
 use tbc_simulation::movement::Vec2 as SimVec2;
-use tbc_simulation::realtime::{Input, RealtimeGame, RealtimeWorld, STEP, TILE_SIZE_CM};
+use tbc_simulation::realtime::{
+    prototype_enemy_config, Input, RealtimeGame, RealtimeWorld, STEP, TILE_SIZE_CM,
+};
 use tbc_simulation::{FixedStepClock, Status};
 
 const TILE: f32 = 1.0;
@@ -21,6 +24,7 @@ const SEEDS: Seeds = Seeds {
 struct Session {
     game: RealtimeGame,
     world: Option<RealtimeWorld>,
+    initial_world: Option<RealtimeWorld>,
     clock: FixedStepClock,
     attack_pending: bool,
     error: Option<String>,
@@ -31,6 +35,7 @@ impl Session {
         Self {
             game: RealtimeGame::new(SEEDS).expect("prototype encounter configuration is valid"),
             world: None,
+            initial_world: None,
             clock: FixedStepClock::new(STEP).expect("prototype step is nonzero"),
             attack_pending: false,
             error: None,
@@ -38,10 +43,57 @@ impl Session {
     }
 
     fn new_world() -> Self {
+        Self::from_world(RealtimeWorld::new(SEEDS).expect("prototype world configuration is valid"))
+    }
+
+    fn from_world(world: RealtimeWorld) -> Self {
         Self {
-            world: Some(RealtimeWorld::new(SEEDS).expect("prototype world configuration is valid")),
+            initial_world: Some(world.clone()),
+            world: Some(world),
             ..Self::new()
         }
+    }
+
+    fn consumable_paths(args: &[String]) -> Result<Option<(&str, &str)>, String> {
+        let positions: Vec<_> = args
+            .iter()
+            .enumerate()
+            .filter(|(_, arg)| *arg == "--consumables")
+            .collect();
+        if positions.is_empty() {
+            return Ok(None);
+        }
+        if positions.len() != 1 || !args.iter().any(|arg| arg == "--world") {
+            return Err("--consumables requires --world and may be specified once".into());
+        }
+        let index = positions[0].0;
+        let paths = args
+            .get(index + 1..index + 3)
+            .ok_or("--consumables requires item and tier JSON paths")?;
+        if paths.iter().any(|path| path.starts_with("--")) {
+            return Err("--consumables requires item and tier JSON paths".into());
+        }
+        Ok(Some((&paths[0], &paths[1])))
+    }
+
+    fn consumable_session(items_path: &str, tiers_path: &str) -> Result<Session, String> {
+        let items = std::fs::read_to_string(items_path)
+            .map_err(|error| format!("{items_path}: {error}"))?;
+        let tiers = std::fs::read_to_string(tiers_path)
+            .map_err(|error| format!("{tiers_path}: {error}"))?;
+        let items = parse_consumables(&items).map_err(|error| format!("{items_path}: {error}"))?;
+        let tiers =
+            parse_consumable_tiers(&tiers).map_err(|error| format!("{tiers_path}: {error}"))?;
+        let world = RealtimeWorld::with_consumable_drops(
+            SEEDS,
+            prototype_enemy_config(),
+            items,
+            tiers,
+            1,
+            SEEDS.session,
+        )
+        .map_err(|error| error.to_string())?;
+        Ok(Session::from_world(world))
     }
 
     fn current(&self) -> &RealtimeGame {
@@ -93,6 +145,17 @@ struct FloorVisual {
 fn main() -> AppExit {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let smoke = args.iter().any(|arg| arg == "--smoke");
+    let session = match Session::consumable_paths(&args).and_then(|paths| match paths {
+        Some((items, tiers)) => Session::consumable_session(items, tiers),
+        None if args.iter().any(|arg| arg == "--world") => Ok(Session::new_world()),
+        None => Ok(Session::new()),
+    }) {
+        Ok(session) => session,
+        Err(error) => {
+            eprintln!("client configuration: {error}");
+            return AppExit::error();
+        }
+    };
     let mut app = App::new();
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
@@ -102,11 +165,7 @@ fn main() -> AppExit {
         }),
         ..default()
     }))
-    .insert_resource(if args.iter().any(|arg| arg == "--world") {
-        Session::new_world()
-    } else {
-        Session::new()
-    })
+    .insert_resource(session)
     .insert_resource(ClientOptions {
         warrior: args.iter().any(|arg| arg == "--warrior"),
     })
@@ -387,8 +446,8 @@ fn handle_input(
         } else {
             None
         };
-        *session = if session.world.is_some() {
-            Session::new_world()
+        *session = if let Some(world) = session.initial_world.clone() {
+            Session::from_world(world)
         } else {
             Session::new()
         };
@@ -507,11 +566,34 @@ fn render_state(
     } else {
         ""
     };
+    let inventory = session
+        .world
+        .as_ref()
+        .and_then(RealtimeWorld::inventory)
+        .map_or_else(String::new, |inventory| {
+            let stacks = inventory
+                .stacks()
+                .iter()
+                .map(|stack| format!("{} x{}", stack.name(), stack.count()))
+                .collect::<Vec<_>>()
+                .join(", ");
+            format!(
+                "\nInventory: {}",
+                if stacks.is_empty() { "empty" } else { &stacks }
+            )
+        });
+    let drop = session
+        .world
+        .as_ref()
+        .and_then(RealtimeWorld::loot_item)
+        .map_or_else(String::new, |name| format!("\nDrop: {name}"));
     hud.single_mut().sections[0].value = format!(
-        "REAL-TIME PROTOTYPE | Section: {:?} | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}",
+        "REAL-TIME PROTOTYPE | Section: {:?} | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}{}{}",
         session.coord(), game.health(), enemy_hp, game.enemy_action(), game.tick(), outcome,
         if game.is_attacking() { "\nAttacking" } else { "" },
         loading,
+        inventory,
+        drop,
         session.error.as_ref().map_or(String::new(), |error| format!("\nERROR: {error}"))
     );
 }
@@ -740,6 +822,54 @@ mod tests {
         assert!(app.world().resource::<Session>().error.is_none());
     }
 
+    fn walk_to(app: &mut App, destination: Point, stop_near_enemy: bool) {
+        let game = app.world().resource::<Session>().current();
+        let current = game.player();
+        let from = Point {
+            x: (current.x / TILE_SIZE_CM) as usize,
+            y: (current.y / TILE_SIZE_CM) as usize,
+        };
+        let path = game
+            .section()
+            .shortest_path(from, destination)
+            .unwrap()
+            .unwrap();
+        for point in path.iter().skip(1) {
+            let target = SimVec2::new(
+                (point.x as f64 + 0.5) * TILE_SIZE_CM,
+                (point.y as f64 + 0.5) * TILE_SIZE_CM,
+            );
+            for _ in 0..100 {
+                let game = app.world().resource::<Session>().current();
+                let player = game.player();
+                if stop_near_enemy {
+                    if let Some(enemy) = game.enemy() {
+                        if (player.x - enemy.x).hypot(player.y - enemy.y) <= 220.0 {
+                            return;
+                        }
+                    }
+                }
+                let dx = target.x - player.x;
+                let dy = target.y - player.y;
+                if dx.abs() < 4.0 && dy.abs() < 4.0 {
+                    break;
+                }
+                let key = if dx.abs() >= 4.0 {
+                    if dx > 0.0 {
+                        KeyCode::KeyD
+                    } else {
+                        KeyCode::KeyA
+                    }
+                } else if dy > 0.0 {
+                    KeyCode::KeyW
+                } else {
+                    KeyCode::KeyS
+                };
+                world_input_tick(app, Some(key));
+            }
+        }
+    }
+
     #[test]
     fn world_input_changes_floor_camera_and_restart_restores_start() {
         let mut config = tbc_simulation::realtime::prototype_enemy_config();
@@ -768,39 +898,8 @@ mod tests {
 
         let game = app.world().resource::<Session>().current();
         let portal = game.section().portals[0];
-        let current = game.player();
-        let from = Point {
-            x: (current.x / TILE_SIZE_CM) as usize,
-            y: (current.y / TILE_SIZE_CM) as usize,
-        };
-        let path = game.section().shortest_path(from, portal).unwrap().unwrap();
         let destination = game.section().portal_destination((0, 0), portal).unwrap();
-        for point in path.iter().skip(1) {
-            let target = SimVec2::new(
-                (point.x as f64 + 0.5) * TILE_SIZE_CM,
-                (point.y as f64 + 0.5) * TILE_SIZE_CM,
-            );
-            for _ in 0..100 {
-                let player = app.world().resource::<Session>().current().player();
-                let dx = target.x - player.x;
-                let dy = target.y - player.y;
-                if dx.abs() < 4.0 && dy.abs() < 4.0 {
-                    break;
-                }
-                let key = if dx.abs() >= 4.0 {
-                    if dx > 0.0 {
-                        KeyCode::KeyD
-                    } else {
-                        KeyCode::KeyA
-                    }
-                } else if dy > 0.0 {
-                    KeyCode::KeyW
-                } else {
-                    KeyCode::KeyS
-                };
-                world_input_tick(&mut app, Some(key));
-            }
-        }
+        walk_to(&mut app, portal, false);
         let last = SECTION_TILES - 1;
         let (outward, back) = if portal.x == 0 {
             (KeyCode::KeyA, KeyCode::KeyD)
@@ -880,5 +979,120 @@ mod tests {
         assert_eq!(session.coord(), (0, 0));
         assert_eq!(session.current().tick(), 0);
         assert_eq!(app.world().resource::<FloorVisual>().coord, (0, 0));
+    }
+
+    #[test]
+    fn consumable_arguments_and_file_failures_are_explicit() {
+        let strings = |args: &[&str]| args.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        assert_eq!(Session::consumable_paths(&strings(&[])).unwrap(), None);
+        assert!(Session::consumable_paths(&strings(&["--consumables", "items", "tiers"])).is_err());
+        assert!(
+            Session::consumable_paths(&strings(&["--world", "--consumables", "items"])).is_err()
+        );
+        assert!(Session::consumable_paths(&strings(&[
+            "--world",
+            "--consumables",
+            "items",
+            "--warrior"
+        ]))
+        .is_err());
+        assert!(Session::consumable_paths(&strings(&[
+            "--world",
+            "--consumables",
+            "a",
+            "b",
+            "--consumables",
+            "c",
+            "d"
+        ]))
+        .is_err());
+        assert!(
+            Session::consumable_session("nonexistent-item-file", "nonexistent-tier-file").is_err()
+        );
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("fixtures");
+        let items = root.join("consumables.json");
+        let tiers = root.join("consumable-tiers.json");
+        let session =
+            Session::consumable_session(items.to_str().unwrap(), tiers.to_str().unwrap()).unwrap();
+        assert!(session.world.unwrap().inventory().is_some());
+    }
+
+    #[test]
+    fn client_combat_shows_consumable_pickup_and_restart_preserves_mode() {
+        let items = parse_consumables(include_str!("../../../fixtures/consumables.json")).unwrap();
+        let tiers = parse_consumable_tiers(include_str!("../../../fixtures/consumable-tiers.json"))
+            .unwrap();
+        let mut config = prototype_enemy_config();
+        config.aggro_distance = 0.0;
+        config.max_health = 10.0;
+        let world =
+            RealtimeWorld::with_consumable_drops(SEEDS, config, items, tiers, 1, 0).unwrap();
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(Session::from_world(world))
+            .add_systems(Update, (handle_input, render_state).chain());
+        app.world_mut().spawn((Transform::default(), FollowCamera));
+        app.world_mut()
+            .spawn((Text::from_section("", TextStyle::default()), Hud));
+        let enemy = app.world().resource::<Session>().current().enemy().unwrap();
+        walk_to(
+            &mut app,
+            Point {
+                x: (enemy.x / TILE_SIZE_CM) as usize,
+                y: (enemy.y / TILE_SIZE_CM) as usize,
+            },
+            true,
+        );
+        for _ in 0..100 {
+            if app
+                .world()
+                .resource::<Session>()
+                .current()
+                .enemy()
+                .is_none()
+            {
+                break;
+            }
+            world_input_tick(&mut app, Some(KeyCode::Space));
+        }
+        let hud = app
+            .world_mut()
+            .query_filtered::<&Text, With<Hud>>()
+            .single(app.world());
+        assert!(hud.sections[0].value.contains("Drop: Example red"));
+        let loot = app.world().resource::<Session>().current().loot().unwrap();
+        walk_to(
+            &mut app,
+            Point {
+                x: (loot.x / TILE_SIZE_CM) as usize,
+                y: (loot.y / TILE_SIZE_CM) as usize,
+            },
+            false,
+        );
+        let hud = app
+            .world_mut()
+            .query_filtered::<&Text, With<Hud>>()
+            .single(app.world());
+        assert!(hud.sections[0].value.contains("Inventory: Example red x1"));
+        world_input_tick(&mut app, Some(KeyCode::KeyR));
+        let session = app.world().resource::<Session>();
+        assert_eq!(session.current().tick(), 0);
+        assert!(session
+            .world
+            .as_ref()
+            .unwrap()
+            .inventory()
+            .unwrap()
+            .stacks()
+            .is_empty());
+        let hud = app
+            .world_mut()
+            .query_filtered::<&Text, With<Hud>>()
+            .single(app.world());
+        assert!(hud.sections[0].value.contains("Inventory: empty"));
     }
 }
