@@ -55,6 +55,27 @@ and follow the other OFL conditions. These fonts are not yet wired into the
 Rust client. Arial and Segoe UI Symbol are separate Microsoft fonts used in
 source reels and galleries, not part of this batch.
 
+## Dystopia Soldier 02
+
+[Dystopia Soldiers (Pack)](https://www.fab.com/listings/3be8756a-724d-4fca-a67f-8442a1fcb833),
+by Bugrimov Maksim, supplies Soldier 02 for the source `soldier_level` and
+retargeted animation work. The survey classifies the
+`SourceArt\dystopia_soldier02_src` Unity download as **not UE-only**, under
+the Fab Standard license. This is not a license to redistribute the source
+pack as a standalone asset; follow the applicable Fab terms.
+
+The Blender conversion uses the source project's prepared
+`SourceArt\dystopia_soldier02\SK_Dystopia_Soldier_02.fbx` and the three albedo
+textures in `dystopia_soldier02_src\Textures`, verifying their SHA-256 hashes
+before conversion. It writes ignored `assets\tbc\dystopia-soldier-02.glb`
+without replacing a different existing file. Blender 5.1 exported 34 meshes,
+a skin, three embedded albedo textures and 39 clips; the file was validated
+structurally but has not been rendered or tested in the Bevy client.
+The output is a conversion, not the original. Only base-color textures are
+connected; normal, metallic, occlusion, emissive and alpha behavior, visual
+appearance, scale, skinning, animation timing and source parity remain to be
+validated. Blender reported reducing some vertices to four joint influences.
+
 ## Remaining work
 
 The level-used pack list in the source attribution document includes Unreal
