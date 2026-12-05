@@ -90,8 +90,21 @@ credits, and remaining asset work. Only Warrior3 is currently wired into the
 client; importing the other files does not imply they are playable.
 
 The [third-party audio survey](docs/third-party-audio-survey.md) records
-source sound and music provenance, local license evidence, and remaining
-licensing questions. It does not import or redistribute audio.
+source sound and music provenance, local license evidence, and restrictions.
+After verifying your own licenses and workstation conditions, import the
+source game's already-prepared sounds and music locally:
+
+```powershell
+python tools\import_audio.py "E:\code\claude-ue5\claude_ue5\SourceArt\random_dungeon_combat" "assets\tbc\audio" --confirm-licenses
+```
+
+The importer verifies the inventoried SHA-256 hashes, does not overwrite
+different files, and keeps audio under ignored `assets`. An I/O error can
+leave a partial import; resolve the error and rerun. It copies 360 WAVs
+across 77 source sound sets, plus their source manifest and prepared index;
+it does not import entire libraries or configure playback in the Rust client.
+Do not copy the files to the compute farm or distribute them without checking
+the applicable terms.
 
 The source game's SIL Open Font License fonts and their copyright/license
 notices can also be imported:

@@ -66,5 +66,8 @@ For brevity, paths below are relative to:
   absent or incomplete terms must not be interpreted as waiving one.
 - License compatibility with an open-source repository, downloadable game
   packaging, modifications, multiple developers, test machines, and streaming
-  should be checked against the actual purchase terms before importing or
-  publishing audio. No audio from this survey is imported by this document.
+  must be checked against the actual purchase terms before importing or
+  publishing audio. The owner confirmed the applicable licenses and local
+  workstation conditions for the local import, but the purchase documents were
+  not independently reviewed here. This does not grant rights to other users
+  or establish permission to distribute the audio.
