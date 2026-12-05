@@ -2,6 +2,7 @@
 
 pub mod combat;
 mod fixed_step;
+pub mod melee;
 pub mod movement;
 pub mod realtime;
 pub mod section_movement;
