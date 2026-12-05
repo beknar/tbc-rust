@@ -16,6 +16,7 @@ short-clip clamp edge case described in [combat timing](combat-first-increment.m
 multiplier and optional mana-blade bonus. It does not determine the modifiers,
 apply defenses, wear equipment, or consume mana.
 
-The existing real-time client is not yet wired to these rules. No measured
-clip, collision, weapon, or damage parity is implied. Verify with
+The real-time prototype uses these rules with provisional inputs; see
+[real-time combat](realtime-combat.md). No measured clip, collision, weapon,
+or damage parity is implied. Verify with
 `cargo test --locked -p tbc-simulation --test melee`.

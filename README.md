@@ -209,18 +209,19 @@ cargo test --locked -p tbc-simulation
 cargo run --locked -p tbc-client
 ```
 
-In the client, hold WASD or arrows to move, hold Space to attack, and press R
-to restart. The enemy pursues and attacks even when the player is idle. Defeat
-the red cuboid and move onto
-the gold loot to win. The cyan cuboid is the default player. With no flags,
-only generated colored shapes are used; no local assets are needed. The
+In the client, hold WASD or arrows to move and face, hold Space to attack, and
+press R to restart. The cyan marker shows facing. Once the enemy notices the
+player, it can pursue and attack an idle player. Defeat the red cuboid and
+move onto the gold loot to win. The cyan cuboid is the default player. With
+no flags, only generated colored shapes are used; no local assets are needed. The
 optional Warrior3 preview is a static model and does not animate yet.
 `--encounter` still runs the earlier, separate turn-based deterministic
 fight and loot collection headlessly. The client uses a 50 Hz fixed-tick
 real-time prototype with a bounded 200 ms per-frame catch-up; excess frame
 time is dropped with a warning. Its enemy, health, attack timing, damage,
 and loot are placeholders, not measured source combat or physics. There are
-no enemy/player body collisions, facing, animation, or section transitions.
+no enemy/player body collisions, animation, or section transitions. See
+[real-time combat](docs/realtime-combat.md) for the implemented rules and limits.
 The benchmark runs the same scripted encounter repeatedly, including section
 generation and pathfinding, and reports total and mean wall-clock nanoseconds.
 Use a release build, record the worker, toolchain, seeds, iteration count and
@@ -234,9 +235,10 @@ these shared-host samples are an initial baseline, not a performance guarantee.
 
 The real-time simulation has a separate manual performance probe:
 `cargo test --release --locked -p tbc-simulation --test realtime realtime_performance_probe -- --ignored --nocapture`.
-On `192.168.1.59` on 2026-12-05 it ran 6,000 idle pursuit ticks over 20
-generated encounters in 72.7 ms (12,120 ns/tick including generation; 1-minute
-load 1.04). This is one shared-host sample, not a graphics benchmark or guarantee.
+Before the combat integration, on `192.168.1.59` on 2026-12-05 it ran 6,000
+idle pursuit ticks over 20 generated encounters in 72.7 ms (12,120 ns/tick
+including generation; 1-minute load 1.04). This is one shared-host sample, not
+a graphics benchmark or guarantee.
 
 The simulation crate also exposes an engine-independent fixed-duration clock
 and tick-indexed replay adapter around the unchanged turn-based `Game::step`.

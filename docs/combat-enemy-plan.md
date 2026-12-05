@@ -1,9 +1,10 @@
 # Combat and enemy implementation plan
 
 This plan advances the real-time dungeon encounter, not the entire source
-game's combat system. The current client uses a fixed 20 ms tick, placeholder
-health and damage, unconditional pursuit, instantaneous enemy hits, and no
-player-facing check. The separate turn-based `Game` remains supported.
+game's combat system. At the start of this plan, the client used a fixed 20 ms
+tick, placeholder health and damage, unconditional pursuit, instantaneous
+enemy hits, and no player-facing check. The separate turn-based `Game`
+remains supported.
 
 ## Source references and boundaries
 
