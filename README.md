@@ -79,6 +79,16 @@ the unmodified model; include that attribution and license link with any
 distribution. See the [asset inventory](docs/first-slice-assets.md) for
 provenance and limitations. Other local content is not covered by this license.
 
+To import all 19 inventoried source-used, owner-licensed GLB models:
+
+```powershell
+cargo run --locked -p tbc-tools -- --import-owned-models "E:\code\claude-ue5\ai models" assets
+```
+
+See the [source-game asset inventory](docs/source-game-assets.md) for the batch,
+credits, and remaining asset work. Only Warrior3 is currently wired into the
+client; importing the other files does not imply they are playable.
+
 ## Remote Linux compute farm
 
 The local LAN has six prepared Linux workers for Rust builds, deterministic
