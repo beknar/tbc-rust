@@ -8,6 +8,7 @@ use std::fmt;
 mod consumable_tiers;
 mod consumables;
 mod monsters;
+mod weapons;
 pub use consumable_tiers::{parse_consumable_tiers, ConsumableTiers, ConsumableTiersError};
 pub use consumables::{
     parse_consumables, Consumable, ConsumableKind, ConsumableTable, ConsumableTableError,
@@ -15,6 +16,7 @@ pub use consumables::{
 pub use monsters::{
     parse_monster_tiers, Monster, MonsterAbility, MonsterTable, MonsterTableError, TierMultipliers,
 };
+pub use weapons::{parse_weapons, Weapon, WeaponKind, WeaponTable, WeaponTableError};
 
 /// Ordered dungeon progression from `SourceArt/dungeons/chain.json`.
 #[derive(Debug, Deserialize)]

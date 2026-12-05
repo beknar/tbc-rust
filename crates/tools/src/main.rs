@@ -18,7 +18,7 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | <--monsters|--items> <table.json> | --item-tiers <items.json> <loot-table.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root> | <--import-owned-models|--import-fonts> <source-directory> <asset-root>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | <--monsters|--items|--weapons> <table.json> | --item-tiers <items.json> <loot-table.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root> | <--import-owned-models|--import-fonts> <source-directory> <asset-root>";
     let first = args.next().ok_or(usage)?;
     if first == "--item-tiers" {
         let items = args.next().ok_or(usage)?;
@@ -171,7 +171,8 @@ fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
     }
     let monsters = first == "--monsters";
     let items = first == "--items";
-    let path = if monsters || items {
+    let weapons = first == "--weapons";
+    let path = if monsters || items || weapons {
         args.next().ok_or(usage)?
     } else {
         first
@@ -187,6 +188,9 @@ fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
     } else if items {
         let data = tbc_data::parse_consumables(&json)?;
         println!("Valid consumable table: {} entries", data.items.len());
+    } else if weapons {
+        let data = tbc_data::parse_weapons(&json)?;
+        println!("Valid weapon table: {} entries", data.weapons.len());
     } else {
         let data = tbc_data::parse_dungeon_chain(&json)?;
         println!("Valid dungeon chain: {} entries", data.chain.len());

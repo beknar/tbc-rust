@@ -80,6 +80,25 @@ fn validates_consumable_tier_assignments() {
 }
 
 #[test]
+fn validates_weapons_and_rejects_wrong_format() {
+    let exe = env!("CARGO_BIN_EXE_tbc-tools");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let run = |file: &str| {
+        Command::new(exe)
+            .arg("--weapons")
+            .arg(root.join(file))
+            .output()
+            .unwrap()
+    };
+    let valid = run("weapons.json");
+    assert!(valid.status.success());
+    assert!(String::from_utf8_lossy(&valid.stdout).contains("1 entries"));
+    let invalid = run("dungeon-chain.json");
+    assert!(!invalid.status.success());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("invalid weapon"));
+}
+
+#[test]
 fn section_command_is_repeatable_and_rejects_bad_input() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_tbc-tools"))

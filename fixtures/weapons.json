@@ -1,0 +1,6 @@
+{
+  "rules": {},
+  "weapons": [
+    {"name": "Example", "type": "short blades", "speed": 10, "damage": 1, "tiers": [1, 2], "durability": 50, "rarity": 3, "gallery": "example"}
+  ]
+}
