@@ -58,7 +58,10 @@ increment; do not invent missing Unreal measurements.
   - [x] **05b — Opt-in simulated consumable drops** ([PR #44](https://github.com/beknar/tbc-rust/pull/44)):
     attach weighted items to provisional enemy loot, preserve them across
     sections and collect them into inventory. This is not source container
-    parity or client integration.
+    parity; client integration followed separately.
+  - [x] **05c — Opt-in client consumables:** load source-format JSON, show
+    drops and carried stacks, and restart without losing the selected mode.
+    Equipment, item use and source container rules remain open.
 - [ ] **06 — Versioned saves:** serialize and restore player, sections,
   enemies, loot and RNG state; validate malformed and unsupported versions,
   interrupted writes and continuation equivalence.
