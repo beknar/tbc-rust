@@ -35,7 +35,8 @@ broader migration plan.
 - [x] **00 — Reviewed plan** ([PR #31](https://github.com/beknar/tbc-rust/pull/31)):
   publish this plan, identify dependencies and unknowns, and build the merged
   Linux and Windows release executables.
-- [ ] **01 — Player melee rules:** implement and test input validation,
+- [x] **01 — Player melee rules** ([PR #32](https://github.com/beknar/tbc-rust/pull/32)):
+  implement and test input validation,
   distance/radius/arc and vertical-span hit boundaries, including close
   targets, zero direction, dead targets and multiple targets. Cover the
   attack-in-progress eligibility and per-weapon cooldown measured from attack
