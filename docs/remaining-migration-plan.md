@@ -43,6 +43,9 @@ increment; do not invent missing Unreal measurements.
   - [x] **04a — Consumable schema** ([PR #37](https://github.com/beknar/tbc-rust/pull/37)):
     validate the level-4 consumable definitions and expose a CLI check.
     Tiered loot, other item families and selection remain open.
+  - [x] **04b — Consumable tiers** ([PR #41](https://github.com/beknar/tbc-rust/pull/41)):
+    validate the level-5 name-prefix assignments against level-4 consumables.
+    Other item families, tiered selection and RNG remain open.
 - [ ] **05 — Loot and inventory slice:** integrate initial source-derived
   drops, pickup, inventory capacity and basic equipment with HUD and
   deterministic end-to-end tests.
