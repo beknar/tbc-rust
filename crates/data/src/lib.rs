@@ -5,7 +5,11 @@ use std::collections::HashSet;
 use std::error::Error;
 use std::fmt;
 
+mod consumables;
 mod monsters;
+pub use consumables::{
+    parse_consumables, Consumable, ConsumableKind, ConsumableTable, ConsumableTableError,
+};
 pub use monsters::{
     parse_monster_tiers, Monster, MonsterAbility, MonsterTable, MonsterTableError, TierMultipliers,
 };
