@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::scene::{SceneInstance, SceneSpawner};
 use bevy::window::{WindowPlugin, WindowResolution};
 use std::time::Duration;
-use tbc_generation::{Point, Seeds, SECTION_TILES};
+use tbc_generation::{Point, Section, Seeds, SECTION_TILES};
 use tbc_simulation::movement::Vec2 as SimVec2;
 use tbc_simulation::realtime::{Input, RealtimeGame, RealtimeWorld, STEP, TILE_SIZE_CM};
 use tbc_simulation::{FixedStepClock, Status};
@@ -153,6 +153,30 @@ fn camera_transform(player: SimVec2) -> Transform {
     Transform::from_translation(target + Vec3::new(0.0, 18.0, 14.0)).looking_at(target, Vec3::Y)
 }
 
+fn spawn_floor(
+    commands: &mut Commands,
+    section: &Section,
+    mesh: &Handle<Mesh>,
+    material: &Handle<StandardMaterial>,
+) {
+    for y in 0..SECTION_TILES {
+        for x in 0..SECTION_TILES {
+            let point = Point { x, y };
+            if section.is_walkable(point) {
+                commands.spawn((
+                    PbrBundle {
+                        mesh: mesh.clone(),
+                        material: material.clone(),
+                        transform: Transform::from_translation(tile_position(point, 0.0)),
+                        ..default()
+                    },
+                    SectionFloor,
+                ));
+            }
+        }
+    }
+}
+
 fn setup(
     mut commands: Commands,
     session: Res<Session>,
@@ -185,22 +209,12 @@ fn setup(
     let player_material = materials.add(Color::srgb(0.25, 0.85, 1.0));
     let enemy_material = materials.add(Color::srgb(0.95, 0.25, 0.25));
     let loot_material = materials.add(Color::srgb(1.0, 0.85, 0.1));
-    for y in 0..SECTION_TILES {
-        for x in 0..SECTION_TILES {
-            let point = Point { x, y };
-            if session.current().section().is_walkable(point) {
-                commands.spawn((
-                    PbrBundle {
-                        mesh: floor_mesh.clone(),
-                        material: floor_material.clone(),
-                        transform: Transform::from_translation(tile_position(point, 0.0)),
-                        ..default()
-                    },
-                    SectionFloor,
-                ));
-            }
-        }
-    }
+    spawn_floor(
+        &mut commands,
+        session.current().section(),
+        &floor_mesh,
+        &floor_material,
+    );
     commands.insert_resource(FloorVisual {
         coord: session.coord(),
         mesh: floor_mesh,
@@ -436,22 +450,12 @@ fn render_floor(
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    for y in 0..SECTION_TILES {
-        for x in 0..SECTION_TILES {
-            let point = Point { x, y };
-            if session.current().section().is_walkable(point) {
-                commands.spawn((
-                    PbrBundle {
-                        mesh: floor.mesh.clone(),
-                        material: floor.material.clone(),
-                        transform: Transform::from_translation(tile_position(point, 0.0)),
-                        ..default()
-                    },
-                    SectionFloor,
-                ));
-            }
-        }
-    }
+    spawn_floor(
+        &mut commands,
+        session.current().section(),
+        &floor.mesh,
+        &floor.material,
+    );
     floor.coord = session.coord();
 }
 
