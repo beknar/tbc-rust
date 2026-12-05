@@ -53,8 +53,9 @@ increment; do not invent missing Unreal measurements.
   - [x] **04c — Consumable selection** ([PR #42](https://github.com/beknar/tbc-rust/pull/42)):
     select from a tier-filtered consumable pool with explicit, resumable
     prototype RNG. Other item families and source RNG parity remain open.
-  - [ ] **04d — Weapon entries:** validate level-5 weapon definitions. Selection,
-    equipment and source hero restrictions remain separate work.
+  - [x] **04d — Weapon entries** ([PR #47](https://github.com/beknar/tbc-rust/pull/47)):
+    validate level-5 weapon definitions. Selection, equipment and source hero
+    restrictions remain separate work.
 - [ ] **05 — Loot and inventory slice:** integrate initial source-derived
   drops, pickup, inventory capacity and basic equipment with HUD and
   deterministic end-to-end tests.
