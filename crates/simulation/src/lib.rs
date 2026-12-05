@@ -1,8 +1,8 @@
 //! Engine-independent prototype gameplay and standalone movement and combat rules.
 
 pub mod combat;
-pub mod movement;
 mod fixed_step;
+pub mod movement;
 
 pub use fixed_step::{
     AdvanceReport, FixedStepClock, FixedStepError, Replay, ReplayAction, ReplayError, ReplayRunner,
