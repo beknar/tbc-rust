@@ -1,4 +1,6 @@
-//! Turn-based placeholder combat on prototype dungeon tiles, independent of the client.
+//! Client-independent prototype combat and standalone movement foundations.
+
+pub mod movement;
 
 mod fixed_step;
 
