@@ -33,6 +33,10 @@ increment; do not invent missing Unreal measurements.
   - [x] **03a — Simulation crossing** ([PR #39](https://github.com/beknar/tbc-rust/pull/39)):
     cross an open portal edge using fixed-tick movement and replay round trips.
     Client integration remains open.
+  - [x] **03b — Opt-in client** ([PR #40](https://github.com/beknar/tbc-rust/pull/40)):
+    update placeholder floor, actors and camera on transitions; test input
+    round trips and restart from another section. A rendered combat route
+    and broader traversal validation remain open.
 - [ ] **04 — Source item and loot tables:** identify and validate the actual
   source schemas and portable fixtures; add deterministic selection with
   explicit RNG state, errors and boundary tests.
