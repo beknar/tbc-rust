@@ -52,6 +52,9 @@ increment; do not invent missing Unreal measurements.
 - [ ] **05 — Loot and inventory slice:** integrate initial source-derived
   drops, pickup, inventory capacity and basic equipment with HUD and
   deterministic end-to-end tests.
+  - [x] **05a — Consumable stack foundation:** ordered, checked consumable
+    counts and a selection-to-inventory integration test. This is not yet
+    connected to gameplay; the capacity policy remains unverified.
 - [ ] **06 — Versioned saves:** serialize and restore player, sections,
   enemies, loot and RNG state; validate malformed and unsupported versions,
   interrupted writes and continuation equivalence.
