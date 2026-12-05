@@ -41,6 +41,20 @@ does not cover separate third-party content.
 In particular, importing `Summoner2.glb` does not import the separately
 licensed MetaHuman fitted to it.
 
+## Source UI fonts
+
+The source attribution lists Cinzel, Alegreya, and Alegreya SC for the
+level 4 and 5 UI. The source folder
+`E:\code\claude-ue5\claude_ue5\SourceArt\random_dungeon_magic4\fonts` contains
+eight TTF files and three copyright/license notices, all under the SIL Open
+Font License 1.1. `--import-fonts` preflights and verifies all 11 files by
+SHA-256 before copying them, unchanged, to ignored `assets\tbc\fonts` with
+lowercase names. It refuses to overwrite different files and can be rerun.
+Retain the matching copyright and license notices when distributing the fonts
+and follow the other OFL conditions. These fonts are not yet wired into the
+Rust client. Arial and Segoe UI Symbol are separate Microsoft fonts used in
+source reels and galleries, not part of this batch.
+
 ## Remaining work
 
 The level-used pack list in the source attribution document includes Unreal

@@ -18,9 +18,10 @@ fn main() -> ExitCode {
 }
 
 fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
-    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root> | --import-owned-models <source-directory> <asset-root>";
+    let usage = "usage: tbc-tools <dungeon-chain.json> | --monsters <monster-tiers.json> | <--section|--route> <start-seed> <session-seed> <x> <y> | --encounter <start-seed> <session-seed> | --bench-encounter <start-seed> <session-seed> <iterations> | --import-warrior <Warrior3.glb> <asset-root> | <--import-owned-models|--import-fonts> <source-directory> <asset-root>";
     let first = args.next().ok_or(usage)?;
-    if first == "--import-warrior" || first == "--import-owned-models" {
+    if first == "--import-warrior" || first == "--import-owned-models" || first == "--import-fonts"
+    {
         let source = args.next().ok_or(usage)?;
         let root = args.next().ok_or(usage)?;
         if args.next().is_some() {
@@ -32,11 +33,17 @@ fn run(mut args: impl Iterator<Item = OsString>) -> Result<(), Box<dyn Error>> {
                 "Verified Warrior3 at {}",
                 Path::new(&root).join("tbc").join("warrior3.glb").display()
             );
-        } else {
+        } else if first == "--import-owned-models" {
             let count = import::owned_models(Path::new(&source), Path::new(&root))?;
             println!(
                 "Verified {count} source-used models in {}",
                 Path::new(&root).join("tbc").display()
+            );
+        } else {
+            let count = import::fonts(Path::new(&source), Path::new(&root))?;
+            println!(
+                "Verified {count} source font and license files in {}",
+                Path::new(&root).join("tbc").join("fonts").display()
             );
         }
         return Ok(());
