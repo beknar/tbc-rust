@@ -89,6 +89,16 @@ See the [source-game asset inventory](docs/source-game-assets.md) for the batch,
 credits, and remaining asset work. Only Warrior3 is currently wired into the
 client; importing the other files does not imply they are playable.
 
+The source game's SIL Open Font License fonts and their copyright/license
+notices can also be imported:
+
+```powershell
+cargo run --locked -p tbc-tools -- --import-fonts "E:\code\claude-ue5\claude_ue5\SourceArt\random_dungeon_magic4\fonts" assets
+```
+
+The client does not yet use these fonts. Keep the accompanying notices when
+distributing them; see the [inventory](docs/source-game-assets.md).
+
 ## Remote Linux compute farm
 
 The local LAN has six prepared Linux workers for Rust builds, deterministic

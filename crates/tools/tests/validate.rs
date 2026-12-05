@@ -122,4 +122,10 @@ fn import_rejects_missing_arguments_and_missing_source() {
         .unwrap();
     assert!(!missing_directory.status.success());
     assert!(String::from_utf8_lossy(&missing_directory.stderr).contains("cannot read"));
+    let missing_fonts = Command::new(exe)
+        .args(["--import-fonts", "nonexistent-fonts", "assets"])
+        .output()
+        .unwrap();
+    assert!(!missing_fonts.status.success());
+    assert!(String::from_utf8_lossy(&missing_fonts.stderr).contains("cannot read"));
 }

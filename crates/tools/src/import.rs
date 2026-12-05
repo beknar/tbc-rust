@@ -5,87 +5,134 @@ use std::path::Path;
 
 const WARRIOR_SHA256: &str = "821ffa66753c301ce8c6ce86f94f03b66341a7f9bc01e10dff4ce88cff7a8687";
 
-struct Model<'a> {
+struct AssetFile<'a> {
     name: &'a str,
     sha256: &'a str,
 }
 
-const SOURCE_MODELS: &[Model<'static>] = &[
-    Model {
+const SOURCE_MODELS: &[AssetFile<'static>] = &[
+    AssetFile {
         name: "Warrior.glb",
         sha256: "fdac52281cdc4c4aa86ee2f4919f9b580b4e0ecec9c49473243bed6242c2350c",
     },
-    Model {
+    AssetFile {
         name: "Warrior3.glb",
         sha256: WARRIOR_SHA256,
     },
-    Model {
+    AssetFile {
         name: "Mage.glb",
         sha256: "b98c043a8ed7fd4c599abea19a24644f1864c482d5b9f775af1f7252884239a1",
     },
-    Model {
+    AssetFile {
         name: "Warlock.glb",
         sha256: "20533320e386d0f73d23273c6a39f62bdc32b8026ab875f11b1523645834f01e",
     },
-    Model {
+    AssetFile {
         name: "Rogue.glb",
         sha256: "976b8bfe78dcae32ed77ed408189d3665257df4459cf20bde3d3b2e9c8b82b32",
     },
-    Model {
+    AssetFile {
         name: "Rogue2.glb",
         sha256: "0d1c7fb85597d16942fa879a94dc89862d9278d4ad1ca2bd5585bfaaef3b92e0",
     },
-    Model {
+    AssetFile {
         name: "Summoner.glb",
         sha256: "1e3b207d886a6c97dadb33f3642d5b788a19505b9933ef9ef79745dfaaec8f32",
     },
-    Model {
+    AssetFile {
         name: "Summoner2.glb",
         sha256: "146059dff4ff344f95db05a7987d33ca3632a9fd755cd27a6837132d5c210f6c",
     },
-    Model {
+    AssetFile {
         name: "Summoner3.glb",
         sha256: "513af4b8eaf689ba7da74bdffec000f1a29e4ee2bdd6a00acf916e7576fc6ad2",
     },
-    Model {
+    AssetFile {
         name: "Summoner4.glb",
         sha256: "d45d4dc7ffd4583a5095437b7f8a7a2b2b551c1da92ed3d0c9d183c6a3f0cbaf",
     },
-    Model {
+    AssetFile {
         name: "Summoner5.glb",
         sha256: "5817887942490be83c24f1f185f001b55fdd8bad3ee68b281ddaca42f20b7c1c",
     },
-    Model {
+    AssetFile {
         name: "MartialArtist2.glb",
         sha256: "81292bf7e63554cbab59221eaeea883229cb2e2c1231514dd3e446357bd2f412",
     },
-    Model {
+    AssetFile {
         name: "MartialArtist3.glb",
         sha256: "b10e95ccb21c36f8851bffafac6b6c4e7f2b4efcc3bc7a3fa540d1d75279a286",
     },
-    Model {
+    AssetFile {
         name: "Aurorim Low.glb",
         sha256: "142ed79d1262e29f0a81b99678620e6d29d7022dd28e5ba2cf9e29c41ab8fc9b",
     },
-    Model {
+    AssetFile {
         name: "chicken.glb",
         sha256: "206dae6ec8ab47bbf68788cfee531a8cd8cf748ed9c9b78553fd5476bcc4bb8b",
     },
-    Model {
+    AssetFile {
         name: "goat.glb",
         sha256: "c2c5b384353c1bc18e3dec70b9fec7d3e35b9c3640d9b0cc98d1902400c58045",
     },
-    Model {
+    AssetFile {
         name: "pig.glb",
         sha256: "de25e2836e430c206acd0aaa55713612b0cbdea36a7c6bae395679ec06acad19",
     },
-    Model {
+    AssetFile {
         name: "rabbit.glb",
         sha256: "5979f1f25fd460e58287bb7ca48fe2fb69b7855d747666c8c5154666804f285e",
     },
-    Model {
+    AssetFile {
         name: "ridinghorse.glb",
         sha256: "5054f34f9059f0d592f34fc4589c6d9b33b25d6be6879c7b42b8399f928ec4a7",
+    },
+];
+
+const SOURCE_FONTS: &[AssetFile<'static>] = &[
+    AssetFile {
+        name: "Alegreya-400.ttf",
+        sha256: "2f355df26680f857b950e338995b2945df5d5345dd4334fd61c60600d666fbb6",
+    },
+    AssetFile {
+        name: "Alegreya-500.ttf",
+        sha256: "3ae790f5b3f70bf2a9d990c07bbbfc22af476fb5835f309128f5978baf7a9bd6",
+    },
+    AssetFile {
+        name: "Alegreya-700.ttf",
+        sha256: "613bb372fa6f66a19ed652ea8eea88768ff4321d5eb03cf8b28a217ba8942fbf",
+    },
+    AssetFile {
+        name: "AlegreyaSC-500.ttf",
+        sha256: "61c7d16c4b3952c7129c77ef56eb540f3ea459867adbb4df0a95da07a44bf7cb",
+    },
+    AssetFile {
+        name: "AlegreyaSC-700.ttf",
+        sha256: "7ad21084a1bf53139200231d1b4e900e712cf3eccce9cca12de1657153e64911",
+    },
+    AssetFile {
+        name: "Cinzel-400.ttf",
+        sha256: "a0242f6698ae0d3220a29986a09274f9d1eddb4a24da4e50faf387fd1804eb7b",
+    },
+    AssetFile {
+        name: "Cinzel-600.ttf",
+        sha256: "5150b3609eeaaa9c6d7e093cb9b16ab8ec2f7110ddf0cbe751887e6f158398af",
+    },
+    AssetFile {
+        name: "Cinzel-700.ttf",
+        sha256: "2c6b1ff0d368efb73636700b69dbef707fa5602a06d085a4e91e5125082651f0",
+    },
+    AssetFile {
+        name: "OFL_Alegreya.txt",
+        sha256: "f6f60d5d4cf4f4b1fc4e41353c897a2f5a16e6396c0cd8fa8bdfd2f4586a9a68",
+    },
+    AssetFile {
+        name: "OFL_AlegreyaSC.txt",
+        sha256: "f6f60d5d4cf4f4b1fc4e41353c897a2f5a16e6396c0cd8fa8bdfd2f4586a9a68",
+    },
+    AssetFile {
+        name: "OFL_Cinzel.txt",
+        sha256: "f2b3029aba64c378bf0963b62945eee15e564fe4330b934c8f2eb058282b5e83",
     },
 ];
 
@@ -98,13 +145,21 @@ pub fn warrior(source: &Path, asset_root: &Path) -> io::Result<()> {
 }
 
 pub fn owned_models(source_dir: &Path, asset_root: &Path) -> io::Result<usize> {
-    import_models(source_dir, asset_root, SOURCE_MODELS)?;
+    import_files(source_dir, &asset_root.join("tbc"), SOURCE_MODELS)?;
     Ok(SOURCE_MODELS.len())
 }
 
-fn import_models(source_dir: &Path, asset_root: &Path, models: &[Model<'_>]) -> io::Result<()> {
-    let dest_dir = asset_root.join("tbc");
-    for model in models {
+pub fn fonts(source_dir: &Path, asset_root: &Path) -> io::Result<usize> {
+    import_files(
+        source_dir,
+        &asset_root.join("tbc").join("fonts"),
+        SOURCE_FONTS,
+    )?;
+    Ok(SOURCE_FONTS.len())
+}
+
+fn import_files(source_dir: &Path, dest_dir: &Path, files: &[AssetFile<'_>]) -> io::Result<()> {
+    for model in files {
         let source = source_dir.join(model.name);
         let dest = dest_dir.join(model.name.to_ascii_lowercase());
         verified_bytes(&source, model.sha256)?;
@@ -120,7 +175,7 @@ fn import_models(source_dir: &Path, asset_root: &Path, models: &[Model<'_>]) -> 
             Err(error) => return Err(error),
         }
     }
-    for model in models {
+    for model in files {
         copy_verified(
             &source_dir.join(model.name),
             &dest_dir.join(model.name.to_ascii_lowercase()),
@@ -238,27 +293,27 @@ mod tests {
         let hash_a = digest(b"first");
         let hash_b = digest(b"second");
         let models = [
-            Model {
+            AssetFile {
                 name: "A.glb",
                 sha256: &hash_a,
             },
-            Model {
+            AssetFile {
                 name: "B.glb",
                 sha256: &hash_b,
             },
         ];
         fs::write(source.join("A.glb"), b"first").unwrap();
-        assert!(import_models(&source, &root, &models).is_err());
+        assert!(import_files(&source, &root.join("tbc"), &models).is_err());
         assert!(!root.exists());
         fs::write(source.join("B.glb"), b"second").unwrap();
         fs::create_dir_all(root.join("tbc")).unwrap();
         fs::write(root.join("tbc").join("b.glb"), b"other").unwrap();
-        assert!(import_models(&source, &root, &models).is_err());
+        assert!(import_files(&source, &root.join("tbc"), &models).is_err());
         assert!(!root.join("tbc").join("a.glb").exists());
         assert_eq!(fs::read(root.join("tbc").join("b.glb")).unwrap(), b"other");
         fs::remove_file(root.join("tbc").join("b.glb")).unwrap();
-        import_models(&source, &root, &models).unwrap();
-        import_models(&source, &root, &models).unwrap();
+        import_files(&source, &root.join("tbc"), &models).unwrap();
+        import_files(&source, &root.join("tbc"), &models).unwrap();
         assert_eq!(fs::read(root.join("tbc").join("a.glb")).unwrap(), b"first");
         assert_eq!(fs::read(root.join("tbc").join("b.glb")).unwrap(), b"second");
         fs::remove_file(root.join("tbc").join("a.glb")).unwrap();
