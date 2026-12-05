@@ -30,6 +30,9 @@ increment; do not invent missing Unreal measurements.
   movement, update rendered geometry and camera, and test scripted routes,
   round trips, combat and restart. Keep existing single-section gameplay
   usable until the route is implemented.
+  - [x] **03a — Simulation crossing** ([PR #39](https://github.com/beknar/tbc-rust/pull/39)):
+    cross an open portal edge using fixed-tick movement and replay round trips.
+    Client integration remains open.
 - [ ] **04 — Source item and loot tables:** identify and validate the actual
   source schemas and portable fixtures; add deterministic selection with
   explicit RNG state, errors and boundary tests.
