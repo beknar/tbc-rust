@@ -569,3 +569,22 @@ fn stream_and_inventory_continue_across_two_sections() {
     }
     assert_eq!(replay.inventory(), world.inventory());
 }
+
+#[test]
+#[ignore = "manual release-mode performance probe"]
+fn consumable_world_idle_performance_probe() {
+    let mut world = consumable_world();
+    let input = Input {
+        movement: Vec2::new(0.0, 0.0),
+        attack: false,
+    };
+    let started = std::time::Instant::now();
+    for _ in 0..100_000 {
+        world.step(std::hint::black_box(input)).unwrap();
+    }
+    eprintln!(
+        "100,000 idle consumable-world ticks: {:?}",
+        started.elapsed()
+    );
+    assert_eq!(world.current().tick(), 100_000);
+}

@@ -12,6 +12,9 @@ Run `cargo test --locked -p tbc-simulation --test realtime_world` for
 combat, section round trips, pickup and replay. Inputs can be read with
 `tbc-data::parse_consumables` and `parse_consumable_tiers`; the client does
 not yet load those inputs or show this inventory.
+For a narrow idle-tick timing probe, run `cargo test --release --locked -p
+tbc-simulation --test realtime_world consumable_world_idle_performance_probe
+-- --ignored --nocapture`. This is not a full gameplay or rendering benchmark.
 
 The source `RDDungeonGenerator.cpp::LootListOf` selects container contents,
 not this prototype enemy drop. The enemy drop, pickup radius, fixed tier,
