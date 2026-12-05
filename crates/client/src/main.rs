@@ -8,7 +8,7 @@ use bevy::window::{WindowPlugin, WindowResolution};
 use std::time::Duration;
 use tbc_generation::{Point, Seeds, SECTION_TILES};
 use tbc_simulation::movement::Vec2 as SimVec2;
-use tbc_simulation::realtime::{Input, RealtimeGame, STEP, TILE_SIZE_CM};
+use tbc_simulation::realtime::{Input, RealtimeGame, RealtimeWorld, STEP, TILE_SIZE_CM};
 use tbc_simulation::{FixedStepClock, Status};
 
 const TILE: f32 = 1.0;
@@ -20,6 +20,7 @@ const SEEDS: Seeds = Seeds {
 #[derive(Resource)]
 struct Session {
     game: RealtimeGame,
+    world: Option<RealtimeWorld>,
     clock: FixedStepClock,
     attack_pending: bool,
     error: Option<String>,
@@ -29,10 +30,28 @@ impl Session {
     fn new() -> Self {
         Self {
             game: RealtimeGame::new(SEEDS).expect("prototype encounter configuration is valid"),
+            world: None,
             clock: FixedStepClock::new(STEP).expect("prototype step is nonzero"),
             attack_pending: false,
             error: None,
         }
+    }
+
+    fn new_world() -> Self {
+        Self {
+            world: Some(RealtimeWorld::new(SEEDS).expect("prototype world configuration is valid")),
+            ..Self::new()
+        }
+    }
+
+    fn current(&self) -> &RealtimeGame {
+        self.world
+            .as_ref()
+            .map_or(&self.game, RealtimeWorld::current)
+    }
+
+    fn coord(&self) -> (i32, i32) {
+        self.world.as_ref().map_or((0, 0), RealtimeWorld::coord)
     }
 }
 
@@ -61,6 +80,15 @@ enum ActorVisual {
 struct Hud;
 #[derive(Component)]
 struct FollowCamera;
+#[derive(Component)]
+struct SectionFloor;
+
+#[derive(Resource)]
+struct FloorVisual {
+    coord: (i32, i32),
+    mesh: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+}
 
 fn main() -> AppExit {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -74,12 +102,19 @@ fn main() -> AppExit {
         }),
         ..default()
     }))
-    .insert_resource(Session::new())
+    .insert_resource(if args.iter().any(|arg| arg == "--world") {
+        Session::new_world()
+    } else {
+        Session::new()
+    })
     .insert_resource(ClientOptions {
         warrior: args.iter().any(|arg| arg == "--warrior"),
     })
     .add_systems(Startup, setup)
-    .add_systems(Update, (check_warrior, handle_input, render_state).chain());
+    .add_systems(
+        Update,
+        (check_warrior, handle_input, render_floor, render_state).chain(),
+    );
     if smoke {
         let seconds = if args.iter().any(|arg| arg == "--warrior") {
             180.0
@@ -134,7 +169,7 @@ fn setup(
                 ..default()
             }
             .into(),
-            transform: camera_transform(session.game.player()),
+            transform: camera_transform(session.current().player()),
             ..default()
         },
         FollowCamera,
@@ -153,23 +188,34 @@ fn setup(
     for y in 0..SECTION_TILES {
         for x in 0..SECTION_TILES {
             let point = Point { x, y };
-            if session.game.section().is_walkable(point) {
-                commands.spawn(PbrBundle {
-                    mesh: floor_mesh.clone(),
-                    material: floor_material.clone(),
-                    transform: Transform::from_translation(tile_position(point, 0.0)),
-                    ..default()
-                });
+            if session.current().section().is_walkable(point) {
+                commands.spawn((
+                    PbrBundle {
+                        mesh: floor_mesh.clone(),
+                        material: floor_material.clone(),
+                        transform: Transform::from_translation(tile_position(point, 0.0)),
+                        ..default()
+                    },
+                    SectionFloor,
+                ));
             }
         }
     }
+    commands.insert_resource(FloorVisual {
+        coord: session.coord(),
+        mesh: floor_mesh,
+        material: floor_material,
+    });
     if options.warrior {
         let root = asset_server.load("tbc/warrior3.glb");
         let scene = asset_server.load("tbc/warrior3.glb#Scene0");
         commands.spawn((
             SceneBundle {
                 scene: scene.clone(),
-                transform: Transform::from_translation(world_position(session.game.player(), 0.05)),
+                transform: Transform::from_translation(world_position(
+                    session.current().player(),
+                    0.05,
+                )),
                 ..default()
             },
             ActorVisual::PlayerModel,
@@ -185,7 +231,10 @@ fn setup(
             PbrBundle {
                 mesh: actor_mesh.clone(),
                 material: player_material,
-                transform: Transform::from_translation(world_position(session.game.player(), 0.55)),
+                transform: Transform::from_translation(world_position(
+                    session.current().player(),
+                    0.55,
+                )),
                 ..default()
             },
             ActorVisual::Player,
@@ -195,7 +244,7 @@ fn setup(
         PbrBundle {
             mesh: meshes.add(Cuboid::new(0.18, 0.2, 0.18)),
             material: materials.add(Color::srgb(0.25, 0.85, 1.0)),
-            transform: Transform::from_translation(world_position(session.game.player(), 0.2)),
+            transform: Transform::from_translation(world_position(session.current().player(), 0.2)),
             ..default()
         },
         ActorVisual::Facing,
@@ -205,7 +254,10 @@ fn setup(
             mesh: actor_mesh,
             material: enemy_material,
             transform: Transform::from_translation(world_position(
-                session.game.enemy().expect("new encounter has an enemy"),
+                session
+                    .current()
+                    .enemy()
+                    .expect("new encounter has an enemy"),
                 0.55,
             )),
             ..default()
@@ -216,7 +268,7 @@ fn setup(
         PbrBundle {
             mesh: loot_mesh,
             material: loot_material,
-            transform: Transform::from_translation(world_position(session.game.player(), 0.2)),
+            transform: Transform::from_translation(world_position(session.current().player(), 0.2)),
             visibility: Visibility::Hidden,
             ..default()
         },
@@ -321,11 +373,15 @@ fn handle_input(
         } else {
             None
         };
-        *session = Session::new();
+        *session = if session.world.is_some() {
+            Session::new_world()
+        } else {
+            Session::new()
+        };
         session.error = error;
         return;
     }
-    if session.game.status() != Status::Playing
+    if session.current().status() != Status::Playing
         || session.error.is_some()
         || warrior.is_some_and(|load| !load.ready)
     {
@@ -352,15 +408,51 @@ fn handle_input(
             attack: keys.pressed(KeyCode::Space) || session.attack_pending,
         };
         session.attack_pending = false;
-        if let Err(error) = session.game.step(input) {
+        let result = if let Some(world) = &mut session.world {
+            world.step(input).map_err(|error| error.to_string())
+        } else {
+            session.game.step(input).map_err(|error| error.to_string())
+        };
+        if let Err(error) = result {
             error!("simulation stopped: {error}");
-            session.error = Some(error.to_string());
+            session.error = Some(error);
             break;
         }
-        if session.game.status() != Status::Playing {
+        if session.current().status() != Status::Playing {
             break;
         }
     }
+}
+
+fn render_floor(
+    mut commands: Commands,
+    session: Res<Session>,
+    mut floor: ResMut<FloorVisual>,
+    old: Query<Entity, With<SectionFloor>>,
+) {
+    if floor.coord == session.coord() {
+        return;
+    }
+    for entity in &old {
+        commands.entity(entity).despawn();
+    }
+    for y in 0..SECTION_TILES {
+        for x in 0..SECTION_TILES {
+            let point = Point { x, y };
+            if session.current().section().is_walkable(point) {
+                commands.spawn((
+                    PbrBundle {
+                        mesh: floor.mesh.clone(),
+                        material: floor.material.clone(),
+                        transform: Transform::from_translation(tile_position(point, 0.0)),
+                        ..default()
+                    },
+                    SectionFloor,
+                ));
+            }
+        }
+    }
+    floor.coord = session.coord();
 }
 
 fn render_state(
@@ -370,7 +462,7 @@ fn render_state(
     mut camera: Query<&mut Transform, (With<FollowCamera>, Without<ActorVisual>)>,
     mut hud: Query<&mut Text, With<Hud>>,
 ) {
-    let game = &session.game;
+    let game = session.current();
     *camera.single_mut() = camera_transform(game.player());
     for (actor, mut transform, mut visibility) in &mut actors {
         let (point, height) = match actor {
@@ -398,6 +490,9 @@ fn render_state(
         };
     }
     let outcome = match game.status() {
+        Status::Playing if session.world.is_some() => {
+            "Defeat enemies, collect loot and explore through portals."
+        }
         Status::Playing => "Defeat the red enemy and collect gold loot.",
         Status::Dead => "You died. Press R to restart.",
         Status::Won => "Loot collected! Press R to restart.",
@@ -409,8 +504,8 @@ fn render_state(
         ""
     };
     hud.single_mut().sections[0].value = format!(
-        "REAL-TIME PROTOTYPE | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}",
-        game.health(), enemy_hp, game.enemy_action(), game.tick(), outcome,
+        "REAL-TIME PROTOTYPE | Section: {:?} | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}",
+        session.coord(), game.health(), enemy_hp, game.enemy_action(), game.tick(), outcome,
         if game.is_attacking() { "\nAttacking" } else { "" },
         loading,
         session.error.as_ref().map_or(String::new(), |error| format!("\nERROR: {error}"))
@@ -472,7 +567,7 @@ fn smoke_exit(
 }
 
 fn finish_smoke(session: &Session, exit: &mut EventWriter<AppExit>) {
-    if session.game.tick() == 0 {
+    if session.current().tick() == 0 {
         error!("prototype smoke failed: real-time encounter did not advance");
         exit.send(AppExit::error());
     } else {
@@ -628,5 +723,158 @@ mod tests {
             .advance_by(Duration::from_millis(100));
         app.update();
         assert_eq!(app.world().resource::<Session>().game.tick(), 0);
+    }
+
+    fn world_input_tick(app: &mut App, key: Option<KeyCode>) {
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+        if let Some(key) = key {
+            keys.press(key);
+        }
+        app.world_mut().resource_mut::<Time>().advance_by(STEP);
+        app.update();
+        assert!(app.world().resource::<Session>().error.is_none());
+    }
+
+    #[test]
+    fn world_input_changes_floor_camera_and_restart_restores_start() {
+        let mut config = tbc_simulation::realtime::prototype_enemy_config();
+        config.aggro_distance = 0.0;
+        let mut session = Session::new_world();
+        session.world = Some(RealtimeWorld::with_enemy_config(SEEDS, config).unwrap());
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(session)
+            .insert_resource(FloorVisual {
+                coord: (0, 0),
+                mesh: Handle::default(),
+                material: Handle::default(),
+            })
+            .add_systems(Update, (handle_input, render_floor, render_state).chain());
+        app.world_mut().spawn((Transform::default(), FollowCamera));
+        app.world_mut()
+            .spawn((Text::from_section("", TextStyle::default()), Hud));
+        app.world_mut().spawn((
+            Transform::default(),
+            Visibility::default(),
+            ActorVisual::Player,
+        ));
+        app.world_mut().spawn(SectionFloor);
+
+        let game = app.world().resource::<Session>().current();
+        let portal = game.section().portals[0];
+        let current = game.player();
+        let from = Point {
+            x: (current.x / TILE_SIZE_CM) as usize,
+            y: (current.y / TILE_SIZE_CM) as usize,
+        };
+        let path = game.section().shortest_path(from, portal).unwrap().unwrap();
+        let destination = game.section().portal_destination((0, 0), portal).unwrap();
+        for point in path.iter().skip(1) {
+            let target = SimVec2::new(
+                (point.x as f64 + 0.5) * TILE_SIZE_CM,
+                (point.y as f64 + 0.5) * TILE_SIZE_CM,
+            );
+            for _ in 0..100 {
+                let player = app.world().resource::<Session>().current().player();
+                let dx = target.x - player.x;
+                let dy = target.y - player.y;
+                if dx.abs() < 4.0 && dy.abs() < 4.0 {
+                    break;
+                }
+                let key = if dx.abs() >= 4.0 {
+                    if dx > 0.0 {
+                        KeyCode::KeyD
+                    } else {
+                        KeyCode::KeyA
+                    }
+                } else if dy > 0.0 {
+                    KeyCode::KeyW
+                } else {
+                    KeyCode::KeyS
+                };
+                world_input_tick(&mut app, Some(key));
+            }
+        }
+        let last = SECTION_TILES - 1;
+        let (outward, back) = if portal.x == 0 {
+            (KeyCode::KeyA, KeyCode::KeyD)
+        } else if portal.x == last {
+            (KeyCode::KeyD, KeyCode::KeyA)
+        } else if portal.y == 0 {
+            (KeyCode::KeyS, KeyCode::KeyW)
+        } else {
+            (KeyCode::KeyW, KeyCode::KeyS)
+        };
+        for _ in 0..100 {
+            if app.world().resource::<Session>().coord() != (0, 0) {
+                break;
+            }
+            world_input_tick(&mut app, Some(outward));
+        }
+        assert_eq!(
+            app.world().resource::<Session>().coord(),
+            destination.section
+        );
+        assert_eq!(
+            app.world().resource::<FloorVisual>().coord,
+            destination.section
+        );
+        let mut expected = {
+            let section = app.world().resource::<Session>().current().section();
+            (0..SECTION_TILES)
+                .flat_map(|y| (0..SECTION_TILES).map(move |x| Point { x, y }))
+                .filter(|point| section.is_walkable(*point))
+                .map(|point| {
+                    let position = tile_position(point, 0.0);
+                    (position.x.to_bits(), position.z.to_bits())
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut actual = app
+            .world_mut()
+            .query_filtered::<&Transform, With<SectionFloor>>()
+            .iter(app.world())
+            .map(|transform| {
+                (
+                    transform.translation.x.to_bits(),
+                    transform.translation.z.to_bits(),
+                )
+            })
+            .collect::<Vec<_>>();
+        expected.sort_unstable();
+        actual.sort_unstable();
+        assert_eq!(actual, expected);
+        let player = app.world().resource::<Session>().current().player();
+        let camera = app
+            .world_mut()
+            .query_filtered::<&Transform, With<FollowCamera>>()
+            .single(app.world());
+        assert_eq!(*camera, camera_transform(player));
+        for _ in 0..100 {
+            if app.world().resource::<Session>().coord() == (0, 0) {
+                break;
+            }
+            world_input_tick(&mut app, Some(back));
+        }
+        assert_eq!(app.world().resource::<Session>().coord(), (0, 0));
+        assert_eq!(app.world().resource::<FloorVisual>().coord, (0, 0));
+        for _ in 0..100 {
+            if app.world().resource::<Session>().coord() == destination.section {
+                break;
+            }
+            world_input_tick(&mut app, Some(outward));
+        }
+        assert_eq!(
+            app.world().resource::<Session>().coord(),
+            destination.section
+        );
+        world_input_tick(&mut app, Some(KeyCode::KeyR));
+        let session = app.world().resource::<Session>();
+        assert!(session.world.is_some());
+        assert_eq!(session.coord(), (0, 0));
+        assert_eq!(session.current().tick(), 0);
+        assert_eq!(app.world().resource::<FloorVisual>().coord, (0, 0));
     }
 }

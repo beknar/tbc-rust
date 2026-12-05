@@ -13,6 +13,7 @@ Inactive sections are paused, including enemy AI and attack timers.
 Each section uses the existing provisional one-enemy encounter and placeholder
 loot. Pickups in a world do not end the run; the standalone `RealtimeGame`
 retains its existing win-on-pickup behavior. World state is not saved to disk.
-The Bevy client still uses the standalone encounter: scene, camera, restart,
-inventory and real loot integration remain future work. This prototype does
-not establish Unreal behavior or balance.
+The Bevy client defaults to the standalone encounter. Run `tbc-client --world`
+for the multi-section prototype: the floor and camera follow the active section,
+and R starts a new world. Geometry and actors are still placeholders. Inventory,
+real loot, disk saves and source parity remain future work.
