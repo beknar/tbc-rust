@@ -171,6 +171,8 @@ asset handling, testing expectations, and source-project rules.
 The staged plan is in [`plan.md`](plan.md). It deliberately starts with data
 and a deterministic vertical slice before committing to the complete renderer,
 asset conversion, or all-world port.
+The [execution plan](docs/migration-execution-plan.md) breaks the current
+five-step migration request into reviewed PRs and release-build gates.
 The [first-slice asset inventory](docs/first-slice-assets.md) records initial
 local candidates and unresolved license and export checks.
 
