@@ -21,9 +21,11 @@ increment; do not invent missing Unreal measurements.
   define and validate matching portals,
   coordinate overflow and deterministic neighboring sections without a
   renderer. Test all directions, boundary failures and multiple seeds.
-- [ ] **02 — Persistent section state:** model visited sections and their
-  enemy, loot and player state without losing prior state on a round trip;
-  test deterministic replay and invalid transitions.
+- [x] **02 — Persistent section state** ([PR #38](https://github.com/beknar/tbc-rust/pull/38)):
+  model visited sections and their enemy, loot and player state without losing
+  prior state on a round trip; test deterministic replay and invalid transitions.
+  The in-memory prototype pauses inactive sections and uses explicit portal
+  commands; client traversal and disk saves remain separate milestones.
 - [ ] **03 — Traversal in the real-time client:** cross portals using actual
   movement, update rendered geometry and camera, and test scripted routes,
   round trips, combat and restart. Keep existing single-section gameplay
