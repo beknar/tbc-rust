@@ -6,7 +6,9 @@ use std::time::Duration;
 
 use tbc_generation::{generate, PathError, Point, Section, Seeds, SECTION_TILES};
 
-use crate::combat::{Attack, AttackInputs, CombatError, Health};
+use crate::combat::{AttackInputs, CombatError, Health};
+use crate::enemy::{Enemy, EnemyAction, EnemyConfig, EnemyError, Observation};
+use crate::melee::{self, AttackController, DamageInputs, MeleeError, Strike, Target};
 use crate::movement::Vec2;
 use crate::section_movement::{Gait, MovementConfig, SectionMovement, SectionMovementError};
 use crate::Status;
@@ -17,8 +19,10 @@ pub const STEP: Duration = Duration::from_millis(20);
 pub const TILE_SIZE_CM: f64 = 300.0;
 const PLAYER_SPEED: f64 = 376.70;
 const ENEMY_SPEED: f64 = 240.0;
-const REACH: f64 = 240.0;
+const PLAYER_REACH: f64 = 240.0;
+const ACTOR_RADIUS: f64 = 36.0;
 const LOOT_REACH: f64 = 90.0;
+const AGGRO_DISTANCE: f64 = 1000.0;
 
 /// One tick's movement and attack input. Holding attack repeats when ready.
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +35,8 @@ pub struct Input {
 pub enum RealtimeError {
     Movement(SectionMovementError),
     Combat(CombatError),
+    Melee(MeleeError),
+    Enemy(EnemyError),
     Navigation(PathError),
     EnemyUnreachable,
     Finished,
@@ -41,6 +47,8 @@ impl fmt::Display for RealtimeError {
         match self {
             Self::Movement(error) => write!(f, "movement: {error}"),
             Self::Combat(error) => write!(f, "combat: {error}"),
+            Self::Melee(error) => write!(f, "melee: {error}"),
+            Self::Enemy(error) => write!(f, "enemy: {error}"),
             Self::Navigation(error) => write!(f, "navigation: {error}"),
             Self::EnemyUnreachable => write!(f, "enemy cannot reach the player"),
             Self::Finished => write!(f, "encounter is finished; restart to play again"),
@@ -48,7 +56,18 @@ impl fmt::Display for RealtimeError {
     }
 }
 
-impl Error for RealtimeError {}
+impl Error for RealtimeError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Movement(error) => Some(error),
+            Self::Combat(error) => Some(error),
+            Self::Melee(error) => Some(error),
+            Self::Enemy(error) => Some(error),
+            Self::Navigation(error) => Some(error),
+            Self::EnemyUnreachable | Self::Finished => None,
+        }
+    }
+}
 impl From<SectionMovementError> for RealtimeError {
     fn from(error: SectionMovementError) -> Self {
         Self::Movement(error)
@@ -57,6 +76,16 @@ impl From<SectionMovementError> for RealtimeError {
 impl From<CombatError> for RealtimeError {
     fn from(error: CombatError) -> Self {
         Self::Combat(error)
+    }
+}
+impl From<MeleeError> for RealtimeError {
+    fn from(error: MeleeError) -> Self {
+        Self::Melee(error)
+    }
+}
+impl From<EnemyError> for RealtimeError {
+    fn from(error: EnemyError) -> Self {
+        Self::Enemy(error)
     }
 }
 impl From<PathError> for RealtimeError {
@@ -83,13 +112,38 @@ fn distance(a: Vec2, b: Vec2) -> f64 {
     (a.x - b.x).hypot(a.y - b.y)
 }
 
+fn direction(value: Vec2) -> Option<Vec2> {
+    let largest = value.x.abs().max(value.y.abs());
+    if largest == 0.0 {
+        return None;
+    }
+    let x = value.x / largest;
+    let y = value.y / largest;
+    let length = x.hypot(y);
+    Some(Vec2::new(x / length, y / length))
+}
+
 fn config(speed: f64) -> MovementConfig {
     MovementConfig {
         step: STEP,
         tile_size_cm: TILE_SIZE_CM,
-        radius_cm: 36.0,
+        radius_cm: ACTOR_RADIUS,
         walk_speed_cm_s: speed,
         run_speed_cm_s: speed,
+    }
+}
+
+/// Provisional enemy inputs; asset-derived Rat measurements are not available.
+pub fn prototype_enemy_config() -> EnemyConfig {
+    EnemyConfig {
+        max_health: 30.0,
+        aggro_distance: AGGRO_DISTANCE,
+        lose_distance: 2200.0,
+        reach: 100.0,
+        clip_length: 1.0,
+        hit_time: 0.45,
+        attack_interval: 1.6,
+        flinch_duration: 0.3,
     }
 }
 
@@ -99,18 +153,28 @@ fn config(speed: f64) -> MovementConfig {
 pub struct RealtimeGame {
     section: Section,
     player: SectionMovement,
+    facing: Vec2,
     health: Health,
-    enemy: Option<SectionMovement>,
-    enemy_health: Health,
+    enemy_motion: Option<SectionMovement>,
+    enemy_combat: Enemy,
+    enemy_aggro_distance: f64,
+    enemy_action: EnemyAction,
     waypoint: Option<Vec2>,
-    enemy_cooldown: u32,
-    attack: Option<Attack>,
+    attacks: AttackController,
     loot: Option<Vec2>,
     status: Status,
 }
 
 impl RealtimeGame {
     pub fn new(seeds: Seeds) -> Result<Self, RealtimeError> {
+        Self::with_enemy_config(seeds, prototype_enemy_config())
+    }
+
+    /// Create an encounter with explicit enemy combat inputs.
+    pub fn with_enemy_config(
+        seeds: Seeds,
+        enemy_config: EnemyConfig,
+    ) -> Result<Self, RealtimeError> {
         let section = generate(seeds, (0, 0));
         let player = SectionMovement::new(
             &section,
@@ -125,12 +189,14 @@ impl RealtimeGame {
         Ok(Self {
             section,
             player,
+            facing: Vec2::new(1.0, 0.0),
             health: Health::new(None)?,
-            enemy: Some(enemy),
-            enemy_health: Health::new(Some(30.0))?,
+            enemy_motion: Some(enemy),
+            enemy_combat: Enemy::new(enemy_config)?,
+            enemy_aggro_distance: enemy_config.aggro_distance,
+            enemy_action: EnemyAction::Idle,
             waypoint: None,
-            enemy_cooldown: 0,
-            attack: None,
+            attacks: AttackController::new(),
             loot: None,
             status: Status::Playing,
         })
@@ -145,11 +211,23 @@ impl RealtimeGame {
     pub fn health(&self) -> f64 {
         self.health.current()
     }
+    /// Last nonzero movement direction, or the target selected when an attack starts.
+    pub fn facing(&self) -> Vec2 {
+        self.facing
+    }
     pub fn enemy(&self) -> Option<Vec2> {
-        self.enemy.as_ref().map(SectionMovement::position)
+        self.enemy_motion.as_ref().map(SectionMovement::position)
     }
     pub fn enemy_health(&self) -> f64 {
-        self.enemy_health.current()
+        self.enemy_combat.health()
+    }
+    /// The enemy's last fixed-tick decision, including death.
+    pub fn enemy_action(&self) -> EnemyAction {
+        self.enemy_action
+    }
+    /// Whether the player's current attack timeline is active.
+    pub fn is_attacking(&self) -> bool {
+        self.attacks.is_attacking()
     }
     pub fn loot(&self) -> Option<Vec2> {
         self.loot
@@ -168,26 +246,39 @@ impl RealtimeGame {
             return Err(RealtimeError::Finished);
         }
         self.player.step(input.movement, Gait::Run)?;
-        if input.attack && self.attack.is_none() {
-            self.attack = Some(Attack::new(AttackInputs {
-                clip_length: 0.6,
-                start: None,
-                end: None,
-                hit: None,
-                play_rate: 1.0,
-                haste: 0.0,
-            })?);
+        if let Some(direction) = direction(input.movement) {
+            self.facing = direction;
         }
-        if let Some(attack) = &mut self.attack {
-            let events = attack.advance(STEP.as_secs_f64())?;
-            if events.finished {
-                self.attack = None;
+        if input.attack {
+            let started = self.attacks.start(
+                "prototype-sword",
+                AttackInputs {
+                    clip_length: 0.6,
+                    start: None,
+                    end: None,
+                    hit: None,
+                    play_rate: 1.0,
+                    haste: 0.0,
+                },
+                0.0,
+                true,
+            )?;
+            if started {
+                self.aim_at_enemy();
             }
-            if events.hit && self.enemy_in_reach()? {
-                self.enemy_health.apply_damage(10.0)?;
-                if self.enemy_health.is_dead() {
-                    self.loot = self.enemy.take().map(|enemy| enemy.position());
-                }
+        }
+        let events = self.attacks.advance(STEP.as_secs_f64())?;
+        if events.hit && self.player_hits_enemy()? {
+            let damage = melee::damage(DamageInputs {
+                weapon_damage: 10.0,
+                melee_bonus: 0.0,
+                other_multiplier: 1.0,
+                mana_blade_bonus: 0.0,
+            })?;
+            self.enemy_combat.damage(damage, true)?;
+            if self.enemy_combat.is_dead() {
+                self.loot = self.enemy_motion.take().map(|enemy| enemy.position());
+                self.enemy_action = EnemyAction::Dead;
             }
         }
         if let Some(loot) = self.loot {
@@ -197,35 +288,76 @@ impl RealtimeGame {
                 return Ok(());
             }
         }
-        if self.enemy.is_some() {
-            self.enemy_cooldown = self.enemy_cooldown.saturating_sub(1);
-            if self.enemy_in_reach()? {
-                self.waypoint = None;
-                if self.enemy_cooldown == 0 {
-                    self.health.apply_damage(8.0)?;
-                    self.enemy_cooldown = 50;
-                    if self.health.is_dead() {
-                        self.status = Status::Dead;
-                    }
-                }
+        if let Some(enemy) = self.enemy() {
+            let player = self.player();
+            let distance = distance(enemy, player);
+            let from = tile(enemy);
+            let to = tile(player);
+            let path = if distance <= self.enemy_aggro_distance || self.enemy_combat.is_aggro() {
+                self.section.shortest_path(from, to)?
             } else {
+                None
+            };
+            let observation = Observation {
+                target_alive: !self.health.is_dead(),
+                distance,
+                gap: distance - 2.0 * ACTOR_RADIUS,
+                vertical_span: 0.0,
+                facing_dot: if distance > 0.0 { 1.0 } else { 0.0 },
+                same_tile: from == to,
+                path_length: path.as_ref().map(|p| p.len() as f64 * TILE_SIZE_CM),
+            };
+            let result = self.enemy_combat.step(STEP.as_secs_f64(), observation)?;
+            self.enemy_action = result.action;
+            if result.hit {
+                self.health.apply_damage(8.0)?;
+                if self.health.is_dead() {
+                    self.attacks.interrupt();
+                    self.status = Status::Dead;
+                }
+            }
+            if result.action == EnemyAction::Chase {
                 self.move_enemy()?;
+            } else {
+                self.waypoint = None;
             }
         }
         Ok(())
     }
 
-    fn enemy_in_reach(&self) -> Result<bool, RealtimeError> {
+    fn aim_at_enemy(&mut self) {
+        let Some(enemy) = self.enemy() else {
+            return;
+        };
+        let player = self.player();
+        let offset = Vec2::new(enemy.x - player.x, enemy.y - player.y);
+        let gap = distance(player, enemy) - ACTOR_RADIUS;
+        if let Some(aim) = direction(offset) {
+            let dot = aim.x * self.facing.x + aim.y * self.facing.y;
+            if gap < PLAYER_REACH + 160.0 && dot > -0.2 {
+                self.facing = aim;
+            }
+        }
+    }
+
+    fn player_hits_enemy(&self) -> Result<bool, RealtimeError> {
         let Some(enemy) = self.enemy() else {
             return Ok(false);
         };
-        if distance(self.player(), enemy) > REACH {
-            return Ok(false);
-        }
-        let route = self
-            .section
-            .shortest_path(tile(enemy), tile(self.player()))?;
-        Ok(route.is_some_and(|path| path.len() <= 2))
+        Ok(melee::hits(
+            Strike {
+                position: self.player(),
+                facing: self.facing,
+                reach: PLAYER_REACH,
+                arc_degrees: 90.0,
+            },
+            Target {
+                position: enemy,
+                radius: ACTOR_RADIUS,
+                vertical_span: 0.0,
+                alive: !self.enemy_combat.is_dead(),
+            },
+        )?)
     }
 
     fn move_enemy(&mut self) -> Result<(), RealtimeError> {
@@ -251,13 +383,14 @@ impl RealtimeGame {
         } else {
             1.0 / max_distance
         };
-        self.enemy
+        self.enemy_motion
             .as_mut()
             .expect("enemy exists")
             .step(Vec2::new(dx * scale, dy * scale), Gait::Run)?;
         if distance(self.enemy().expect("enemy exists"), target) < 1e-6 {
             self.waypoint = None;
         }
+
         Ok(())
     }
 }

@@ -1,9 +1,10 @@
 # Combat and enemy implementation plan
 
 This plan advances the real-time dungeon encounter, not the entire source
-game's combat system. The current client uses a fixed 20 ms tick, placeholder
-health and damage, unconditional pursuit, instantaneous enemy hits, and no
-player-facing check. The separate turn-based `Game` remains supported.
+game's combat system. At the start of this plan, the client used a fixed 20 ms
+tick, placeholder health and damage, unconditional pursuit, instantaneous
+enemy hits, and no player-facing check. The separate turn-based `Game`
+remains supported.
 
 ## Source references and boundaries
 
@@ -49,7 +50,8 @@ broader migration plan.
   boundary/order cases and invalid configurations; omit unsupported source
   branches explicitly. The source clip timing and speed inputs are supplied,
   not guessed from unavailable assets.
-- [ ] **03 — Integrate and verify:** wire player facing, melee and enemy
+- [x] **03 — Integrate and verify** ([PR #34](https://github.com/beknar/tbc-rust/pull/34)):
+  wire player facing, melee and enemy
   behavior into the real-time encounter and client. Keep observable errors,
   restart, collision and loot working. Cover headless replay and complete
   encounters (including a missed attack, interruption, death, and multiple

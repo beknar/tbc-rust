@@ -19,5 +19,6 @@ patrol, path refresh timer, turning, perception delay, animations, ranged
 attack, abilities, status effects, boss poise, allies, doors, or corpse
 rendering. Notice path length and collision are caller-provided approximations.
 The source's random initial attack cooldown is not modeled. The real-time
-client is not yet wired to this state. Run
+prototype uses this state with provisional inputs; see
+[real-time combat](realtime-combat.md). Run
 `cargo test --locked -p tbc-simulation --test enemy`.

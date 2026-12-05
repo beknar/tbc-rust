@@ -53,6 +53,7 @@ struct WarriorLoad {
 enum ActorVisual {
     Player,
     PlayerModel,
+    Facing,
     Monster,
     Loot,
 }
@@ -190,6 +191,15 @@ fn setup(
             ActorVisual::Player,
         ));
     }
+    commands.spawn((
+        PbrBundle {
+            mesh: meshes.add(Cuboid::new(0.18, 0.2, 0.18)),
+            material: materials.add(Color::srgb(0.25, 0.85, 1.0)),
+            transform: Transform::from_translation(world_position(session.game.player(), 0.2)),
+            ..default()
+        },
+        ActorVisual::Facing,
+    ));
     commands.spawn((
         PbrBundle {
             mesh: actor_mesh,
@@ -366,6 +376,17 @@ fn render_state(
         let (point, height) = match actor {
             ActorVisual::Player => (Some(game.player()), 0.55),
             ActorVisual::PlayerModel => (Some(game.player()), 0.05),
+            ActorVisual::Facing => {
+                let player = game.player();
+                let facing = game.facing();
+                (
+                    Some(SimVec2::new(
+                        player.x + facing.x * 165.0,
+                        player.y + facing.y * 165.0,
+                    )),
+                    0.2,
+                )
+            }
             ActorVisual::Monster => (game.enemy(), 0.55),
             ActorVisual::Loot => (game.loot(), 0.2),
         };
@@ -388,8 +409,9 @@ fn render_state(
         ""
     };
     hud.single_mut().sections[0].value = format!(
-        "REAL-TIME PROTOTYPE | Health: {} | Enemy: {} | Tick: {}\nWASD/arrows move  Space attack  R restart\n{}{}{}",
-        game.health(), enemy_hp, game.tick(), outcome,
+        "REAL-TIME PROTOTYPE | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}",
+        game.health(), enemy_hp, game.enemy_action(), game.tick(), outcome,
+        if game.is_attacking() { "\nAttacking" } else { "" },
         loading,
         session.error.as_ref().map_or(String::new(), |error| format!("\nERROR: {error}"))
     );
@@ -450,12 +472,7 @@ fn smoke_exit(
 }
 
 fn finish_smoke(session: &Session, exit: &mut EventWriter<AppExit>) {
-    let start = session.game.section().rooms[25].lane;
-    let start = SimVec2::new(
-        (start.x as f64 + 0.5) * TILE_SIZE_CM,
-        (start.y as f64 + 0.5) * TILE_SIZE_CM,
-    );
-    if session.game.tick() == 0 || session.game.enemy() == Some(start) {
+    if session.game.tick() == 0 {
         error!("prototype smoke failed: real-time encounter did not advance");
         exit.send(AppExit::error());
     } else {
