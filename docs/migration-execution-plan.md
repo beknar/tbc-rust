@@ -53,7 +53,8 @@ test without licensed assets on shared machines unless explicitly permitted.
 
 ### 1. Movement, combat, and enemies
 
-- [x] **01 — Source rules and deterministic harness:** document the precise
+- [x] **01 — Source rules and deterministic harness**
+  ([PR #25](https://github.com/beknar/tbc-rust/pull/25)): document the precise
   first-slice source implementation and fixtures; add a headless fixed-step
   harness with deterministic replay and source-independent tests.
 - [ ] **02 — Movement and collision:** add time-based player motion and

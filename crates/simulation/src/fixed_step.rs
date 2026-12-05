@@ -72,8 +72,8 @@ impl FixedStepClock {
             .checked_add(completed)
             .ok_or(FixedStepError::Overflow)?;
         let remainder_nanos = total_nanos % step_nanos;
-        let seconds = u64::try_from(remainder_nanos / 1_000_000_000)
-            .map_err(|_| FixedStepError::Overflow)?;
+        let seconds =
+            u64::try_from(remainder_nanos / 1_000_000_000).map_err(|_| FixedStepError::Overflow)?;
         let nanos = (remainder_nanos % 1_000_000_000) as u32;
 
         self.tick = tick;

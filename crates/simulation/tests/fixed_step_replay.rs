@@ -27,8 +27,7 @@ fn replay_is_independent_of_elapsed_frame_partitioning() {
     assert_eq!(report.actions_applied, 3);
     assert_eq!(report.tick, 7);
 
-    let mut partitioned =
-        ReplayRunner::new(seeds(), Duration::from_millis(10), replay()).unwrap();
+    let mut partitioned = ReplayRunner::new(seeds(), Duration::from_millis(10), replay()).unwrap();
     let mut actions_applied = 0;
     for frame in [
         Duration::from_millis(15),
