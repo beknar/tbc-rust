@@ -50,7 +50,8 @@ broader migration plan.
   boundary/order cases and invalid configurations; omit unsupported source
   branches explicitly. The source clip timing and speed inputs are supplied,
   not guessed from unavailable assets.
-- [ ] **03 — Integrate and verify:** wire player facing, melee and enemy
+- [x] **03 — Integrate and verify** ([PR #34](https://github.com/beknar/tbc-rust/pull/34)):
+  wire player facing, melee and enemy
   behavior into the real-time encounter and client. Keep observable errors,
   restart, collision and loot working. Cover headless replay and complete
   encounters (including a missed attack, interruption, death, and multiple
