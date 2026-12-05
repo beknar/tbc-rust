@@ -55,9 +55,10 @@ increment; do not invent missing Unreal measurements.
   - [x] **05a — Consumable stack foundation** ([PR #43](https://github.com/beknar/tbc-rust/pull/43)):
     ordered, checked consumable counts and a selection-to-inventory integration
     test. The capacity policy remains unverified.
-  - [x] **05b — Opt-in simulated consumable drops:** attach weighted items
-    to provisional enemy loot, preserve them across sections and collect them
-    into inventory. This is not source container parity or client integration.
+  - [x] **05b — Opt-in simulated consumable drops** ([PR #44](https://github.com/beknar/tbc-rust/pull/44)):
+    attach weighted items to provisional enemy loot, preserve them across
+    sections and collect them into inventory. This is not source container
+    parity or client integration.
 - [ ] **06 — Versioned saves:** serialize and restore player, sections,
   enemies, loot and RNG state; validate malformed and unsupported versions,
   interrupted writes and continuation equivalence.
