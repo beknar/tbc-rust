@@ -12,6 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@1.84.1
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target/release
+          key: windows-release-1.84.1-${{ hashFiles('Cargo.lock') }}
       - run: cargo build --locked --release -p tbc-client
       - uses: actions/upload-artifact@v4
         with:
