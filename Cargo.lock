@@ -3002,6 +3002,7 @@ version = "0.1.0"
 name = "tbc-simulation"
 version = "0.1.0"
 dependencies = [
+ "tbc-data",
  "tbc-generation",
 ]
 

@@ -66,10 +66,26 @@ pub struct Seeds {
     pub session: u64,
 }
 
-// SplitMix64 is an explicitly defined Rust-side stream, not Unreal's stream.
-struct Stream(u64);
+/// SplitMix64 stream used by the prototype, not Unreal's random stream.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Stream(u64);
 
 impl Stream {
+    /// Create a reproducible stream from its state.
+    pub fn new(state: u64) -> Self {
+        Self(state)
+    }
+
+    /// Current state, which may be saved and passed to `new` to resume.
+    pub fn state(self) -> u64 {
+        self.0
+    }
+
+    /// Draw a uniformly distributed 53-bit fraction in `[0, 1)`.
+    pub fn unit(&mut self) -> f64 {
+        (self.next() >> 11) as f64 * (1.0 / 9_007_199_254_740_992.0)
+    }
+
     fn next(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9e3779b97f4a7c15);
         let mut value = self.0;
