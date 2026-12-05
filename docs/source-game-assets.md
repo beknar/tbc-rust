@@ -62,7 +62,10 @@ by Bugrimov Maksim, supplies Soldier 02 for the source `soldier_level` and
 retargeted animation work. The survey classifies the
 `SourceArt\dystopia_soldier02_src` Unity download as **not UE-only**, under
 the Fab Standard license. This is not a license to redistribute the source
-pack as a standalone asset; follow the applicable Fab terms.
+pack as a standalone asset; follow the applicable Fab terms. The survey notes
+that the separate Unreal `Content\Soldier` also uses locomotion retargeted
+from Epic's Quinn; this conversion uses the prepared Unity-source FBX, not
+those separately classified Unreal animations.
 
 The Blender conversion uses the source project's prepared
 `SourceArt\dystopia_soldier02\SK_Dystopia_Soldier_02.fbx` and the three albedo
