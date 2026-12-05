@@ -112,7 +112,10 @@ impl Attack {
             return Err(CombatError::InvalidTiming);
         }
         let start = input.start.unwrap_or(0.0);
-        let end = input.end.filter(|end| *end > start).unwrap_or(input.clip_length);
+        let end = input
+            .end
+            .filter(|end| *end > start)
+            .unwrap_or(input.clip_length);
         let rate = input.play_rate.max(0.1) * (1.0 + input.haste);
         let span = end - start;
         let duration = span / rate;

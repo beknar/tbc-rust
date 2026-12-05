@@ -70,7 +70,11 @@ fn timing_uses_selected_values_fallbacks_and_clamp() {
     .unwrap();
     assert_eq!(fallback.duration(), 30.0);
     assert_eq!(fallback.hit_time(), 0.05);
-    let high_hit = Attack::new(AttackInputs { hit: Some(99.0), ..inputs() }).unwrap();
+    let high_hit = Attack::new(AttackInputs {
+        hit: Some(99.0),
+        ..inputs()
+    })
+    .unwrap();
     assert_eq!(high_hit.hit_time(), high_hit.duration());
 }
 
@@ -78,16 +82,34 @@ fn timing_uses_selected_values_fallbacks_and_clamp() {
 fn exact_boundaries_emit_hit_once_and_finish() {
     let mut attack = Attack::new(inputs()).unwrap();
     assert_eq!(attack.advance(0.75).unwrap(), AttackEvents::default());
-    assert_eq!(attack.advance(0.25).unwrap(), AttackEvents { hit: true, finished: false });
+    assert_eq!(
+        attack.advance(0.25).unwrap(),
+        AttackEvents {
+            hit: true,
+            finished: false
+        }
+    );
     assert_eq!(attack.advance(0.0).unwrap(), AttackEvents::default());
-    assert_eq!(attack.advance(1.0).unwrap(), AttackEvents { hit: false, finished: true });
+    assert_eq!(
+        attack.advance(1.0).unwrap(),
+        AttackEvents {
+            hit: false,
+            finished: true
+        }
+    );
     assert_eq!(attack.advance(4.0).unwrap(), AttackEvents::default());
 }
 
 #[test]
 fn large_tick_and_partitioned_ticks_emit_the_same_events() {
     let mut large = Attack::new(inputs()).unwrap();
-    assert_eq!(large.advance(3.0).unwrap(), AttackEvents { hit: true, finished: true });
+    assert_eq!(
+        large.advance(3.0).unwrap(),
+        AttackEvents {
+            hit: true,
+            finished: true
+        }
+    );
     let mut partitioned = Attack::new(inputs()).unwrap();
     let mut hits = 0;
     let mut finishes = 0;
@@ -102,14 +124,33 @@ fn large_tick_and_partitioned_ticks_emit_the_same_events() {
 
 #[test]
 fn short_duration_preserves_source_clamp_and_tick_order() {
-    let short = AttackInputs { clip_length: 0.04, ..inputs() };
+    let short = AttackInputs {
+        clip_length: 0.04,
+        ..inputs()
+    };
     let mut split = Attack::new(short).unwrap();
     assert_eq!(split.hit_time(), 0.05);
-    assert_eq!(split.advance(0.04).unwrap(), AttackEvents { hit: false, finished: true });
+    assert_eq!(
+        split.advance(0.04).unwrap(),
+        AttackEvents {
+            hit: false,
+            finished: true
+        }
+    );
     assert_eq!(split.advance(0.01).unwrap(), AttackEvents::default());
     let mut large = Attack::new(short).unwrap();
-    assert_eq!(large.advance(0.05).unwrap(), AttackEvents { hit: true, finished: true });
-    let end_hit = Attack::new(AttackInputs { hit: Some(0.1), ..short }).unwrap();
+    assert_eq!(
+        large.advance(0.05).unwrap(),
+        AttackEvents {
+            hit: true,
+            finished: true
+        }
+    );
+    let end_hit = Attack::new(AttackInputs {
+        hit: Some(0.1),
+        ..short
+    })
+    .unwrap();
     assert_eq!(end_hit.hit_time(), 0.05);
 }
 
@@ -117,25 +158,70 @@ fn short_duration_preserves_source_clamp_and_tick_order() {
 fn invalid_timing_and_elapsed_are_rejected() {
     for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         for input in [
-            AttackInputs { clip_length: value, ..inputs() },
-            AttackInputs { start: Some(value), ..inputs() },
-            AttackInputs { end: Some(value), ..inputs() },
-            AttackInputs { hit: Some(value), ..inputs() },
-            AttackInputs { play_rate: value, ..inputs() },
-            AttackInputs { haste: value, ..inputs() },
+            AttackInputs {
+                clip_length: value,
+                ..inputs()
+            },
+            AttackInputs {
+                start: Some(value),
+                ..inputs()
+            },
+            AttackInputs {
+                end: Some(value),
+                ..inputs()
+            },
+            AttackInputs {
+                hit: Some(value),
+                ..inputs()
+            },
+            AttackInputs {
+                play_rate: value,
+                ..inputs()
+            },
+            AttackInputs {
+                haste: value,
+                ..inputs()
+            },
         ] {
             assert_eq!(Attack::new(input), Err(CombatError::InvalidTiming));
         }
     }
     for input in [
-        AttackInputs { clip_length: -1.0, ..inputs() },
-        AttackInputs { clip_length: 0.0, ..inputs() },
-        AttackInputs { start: Some(2.0), ..inputs() },
-        AttackInputs { haste: -1.0, ..inputs() },
-        AttackInputs { haste: -2.0, ..inputs() },
-        AttackInputs { play_rate: f64::MAX, haste: f64::MAX, ..inputs() },
-        AttackInputs { start: Some(-f64::MAX), end: Some(f64::MAX), ..inputs() },
-        AttackInputs { hit: Some(f64::MAX), play_rate: 0.0, ..inputs() },
+        AttackInputs {
+            clip_length: -1.0,
+            ..inputs()
+        },
+        AttackInputs {
+            clip_length: 0.0,
+            ..inputs()
+        },
+        AttackInputs {
+            start: Some(2.0),
+            ..inputs()
+        },
+        AttackInputs {
+            haste: -1.0,
+            ..inputs()
+        },
+        AttackInputs {
+            haste: -2.0,
+            ..inputs()
+        },
+        AttackInputs {
+            play_rate: f64::MAX,
+            haste: f64::MAX,
+            ..inputs()
+        },
+        AttackInputs {
+            start: Some(-f64::MAX),
+            end: Some(f64::MAX),
+            ..inputs()
+        },
+        AttackInputs {
+            hit: Some(f64::MAX),
+            play_rate: 0.0,
+            ..inputs()
+        },
     ] {
         assert_eq!(Attack::new(input), Err(CombatError::InvalidTiming));
     }
