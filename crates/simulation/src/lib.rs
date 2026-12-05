@@ -1,6 +1,7 @@
 //! Client-independent prototype combat and standalone movement foundations.
 
 pub mod movement;
+pub mod section_movement;
 
 mod fixed_step;
 

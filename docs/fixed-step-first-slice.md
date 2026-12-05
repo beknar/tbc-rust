@@ -19,8 +19,9 @@ frame partitions and verifies that game turns remain action-driven.
 ## What this slice does not claim
 
 - The interval is caller-configured, not measured from Unreal.
-- No player/enemy continuous movement, collision, attack cooldown, hit window,
-  animation timing, or frame-delta gameplay was ported.
+- This harness does not drive player/enemy continuous movement, collision,
+  attack cooldown, hit window, animation timing, or frame-delta gameplay.
+  See [movement](movement.md) for the separate opt-in movement increment.
 - The Rust encounter's health/damage values, enemy placement and AI, tile
   navigation, loot and outcome are still prototype behavior. Replay does not
   make them source-accurate.

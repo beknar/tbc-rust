@@ -63,8 +63,10 @@ test without licensed assets on shared machines unless explicitly permitted.
   - [x] **02a — Movement foundation**
     ([PR #26](https://github.com/beknar/tbc-rust/pull/26)): a standalone kinematic approximation
     with swept wall collision; see [movement approximation](movement.md).
-    Dungeon geometry and client integration, source measurements, and full
-    acceptance remain open.
+  - [ ] **02b — Fixed-tick generated-section movement:** an opt-in simulation
+    uses generated solid tiles as approximate walls; see
+    [movement approximation](movement.md). Client integration, measured source
+    collision and full acceptance remain open.
 - [ ] **03 — Combat rules:** port documented player health, damage, cooldowns,
   and attack windows from source, separating them from rendering; cover
   boundaries, damage, death, and repeatability.
