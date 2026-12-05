@@ -5,6 +5,13 @@ license audit. The proposed slice uses Mistward Castle tier 1, the Warrior,
 and one Rat enemy. Imported binary assets are local, ignored files and are not
 committed. Locations were checked on the source machine on 2026-12-04.
 
+The source [3D asset survey](https://github.com/beknar/claude-ue5/blob/main/docs/all3dassets.md)
+and `asset_survey\ue_only.json` classify assets by engine restrictions. The
+survey is evidence for choosing portable candidates, not a file conversion or
+a blanket redistribution grant: its method notes unknown rows and bundled
+Epic content, and manifests do not always identify the acquisition license.
+Keep asset-specific distribution conditions and provenance with each import.
+
 ## Room shell: Dungeon Builder
 
 - **Source:** Hivemind's
@@ -16,10 +23,10 @@ committed. Locations were checked on the source machine on 2026-12-04.
 - **Source usage:** `pipeline\unreal\864_mistward_pieces.py` keeps the
   original dungeon pieces for tier 1; `pipeline\unreal\770_rd_level.py`
   selects MysticDungeon wall and floor meshes and torch effects.
-- **License evidence:** `asset_survey\ue_only.json` records this pack as
-  not UE-only and identifies the seller and Standard license. Verify the
-  license applicable to this specific acquisition and redistribution before
-  use; do not commit pack contents.
+- **License evidence:** the survey classifies this pack as not UE-only and
+  records seller Hivemind and a checked Standard license. Record applicable
+  distribution conditions and check for separately licensed bundled content;
+  do not commit pack contents.
 - **Conversion:** identify and export the required meshes and textures from
   the licensed local source, then verify scale, orientation, collisions, and
   materials in Bevy. Unreal materials and effects need replacements. Export
@@ -58,9 +65,9 @@ committed. Locations were checked on the source machine on 2026-12-04.
   `docs\assets.md` also records the vault copy as
   `I:\game assets\3d fab library data cache\VaultCache\CartoonZ036f52cb99cbV1`;
   that vault copy has not been checked here.
-- **License evidence:** `asset_survey\ue_only.json` classifies the pack as
-  not UE-only. Verify the applicable acquisition terms and redistribution
-  conditions before export or use; do not commit pack contents.
+- **License evidence:** the survey classifies the pack as not UE-only.
+  Record applicable distribution conditions and check for separately licensed
+  bundled content; do not commit pack contents.
 - **Conversion:** export the mesh and required animations, then test skeleton,
   timing, collision dimensions, and materials in Bevy. Export has not been
   tested. The source's named sound set also needs a separate inventory.
@@ -68,7 +75,11 @@ committed. Locations were checked on the source machine on 2026-12-04.
 ## Remaining gate work
 
 Identify the exact piece set, weapons, UI, sound, music, and effects needed by
-the slice; verify each license and conversion path independently. Record
-attribution and distribution obligations with every imported asset. Until
-then, use explicitly identified placeholders for engineering tests and do not
-claim asset or visual parity.
+the slice; use survey classifications and check asset-specific exceptions and
+conversion paths. `E:\code\claude-ue5\claude_ue5\SourceArt\fab_unity` contains
+FBX sources for the Creatures Insects and Humanoids Monsters packs, which the
+survey describes as non-UE-only Unity downloads under the Fab Standard license.
+These sources are additional candidates, not an imported Rat or tested Bevy
+assets. Record attribution and distribution obligations with every imported
+asset. Until then, use explicitly identified placeholders and do not claim
+asset or visual parity.
