@@ -3,6 +3,7 @@
 pub mod combat;
 pub mod enemy;
 mod fixed_step;
+pub mod inventory;
 pub mod loot;
 pub mod melee;
 pub mod movement;
