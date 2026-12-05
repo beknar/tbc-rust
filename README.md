@@ -205,6 +205,7 @@ cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
 cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
 cargo run --locked -p tbc-tools -- --encounter 20261011 13422
 cargo run --release --locked -p tbc-tools -- --bench-encounter 20261011 13422 1000
+cargo test --locked -p tbc-simulation
 cargo run --locked -p tbc-client
 ```
 
@@ -227,6 +228,14 @@ On 2026-12-04, `192.168.1.59` (Intel i5-4570T, Rust 1.84.1, Linux
 6.14.0-32-generic) ran the command above in 72,107,921 ns and 66,077,443 ns
 across two runs. The preceding one-minute load averages were 0.30 and 0.75;
 these shared-host samples are an initial baseline, not a performance guarantee.
+
+The simulation crate also exposes an engine-independent fixed-duration clock
+and tick-indexed replay adapter around the unchanged turn-based `Game::step`.
+Ticks with no recorded action do not advance a game turn. This harness is not
+continuous movement or source gameplay; its source research and limitations
+are recorded in [the first-slice fixed-step note](docs/fixed-step-first-slice.md).
+Run its focused tests with `cargo test --locked -p tbc-simulation`.
+
 The client needs a graphical desktop and a compatible graphics driver; on
 Linux, `xvfb-run -a cargo run --locked -p tbc-client -- --smoke` performs a
 bounded window-startup smoke test when Xvfb and a Vulkan driver are available.
