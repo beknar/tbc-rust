@@ -19,8 +19,10 @@ frame partitions and verifies that game turns remain action-driven.
 ## What this slice does not claim
 
 - The interval is caller-configured, not measured from Unreal.
-- No player/enemy continuous movement, collision, attack cooldown, hit window,
-  animation timing, or frame-delta gameplay was ported.
+- The replay harness itself adds no continuous movement, collision, attack
+  cooldown, hit window, animation timing, or frame-delta gameplay. A separate
+  [standalone combat model](combat-first-increment.md) now models attack
+  timing but is not integrated into the harness.
 - The Rust encounter's health/damage values, enemy placement and AI, tile
   navigation, loot and outcome are still prototype behavior. Replay does not
   make them source-accurate.
@@ -51,11 +53,12 @@ than inferred from the Rust prototype:
   placeholder, not a source layout fixture.
 - `RDCombat.cpp`, `URDCombatComponent::StartAttackWith` and
   `TickComponent`, initializes an attack's hit time from weapon/animation data
-  (including rate adjustment and a 0.05-second lower bound clamped to attack
+  (including rate adjustment and a clamp between 0.05 seconds and attack
   length), advances attack time by component `Dt`, applies the hit once at the
   configured point, and ends the attack at its configured animation-derived
   length. This is animation/data-driven timing, not evidence of a globally
-  fixed source tick.
+  fixed source tick. See [the standalone combat increment](combat-first-increment.md)
+  for the short-duration clamp case and its limitations.
 - `RDMonster.cpp`, `ARDMonster::Setup`, initializes health and damage using
   generator values and monster definition factors, sets reach/attack interval
   from the definition, and initializes an attack cooldown from 0 to 0.6
@@ -74,6 +77,6 @@ Concrete next-port references:
 | Player hit points, weapon damage, attack windows | `RDCombat.h`; `RDCombat.cpp` (`StartAttackWith`, `TickComponent`, `ApplyDamage`); weapon and hero definitions referenced by the component | Selected hero/weapon definitions, animation clips and measured attack traces |
 | Monster health, attacks, pursuit and hurt/death | `RDMonster.h`; `RDMonster.cpp` (`Setup`, `FollowPlayer`, `TickCombat`, `ApplyDamageAt`, `Die`); generator monster definitions | Chosen monster fixture, movement/capsule parameters, attack/animation data and scripted Unreal traces |
 
-These are source implementation facts and research pointers only. No Unreal
-measurements, asset-derived fixture, combat parity result, or real-time
-gameplay implementation is included in this increment.
+These are source implementation facts and research pointers. No Unreal
+measurements, asset-derived fixture, combat parity result, or integrated
+real-time gameplay implementation is included.

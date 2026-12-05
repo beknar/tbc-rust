@@ -1,5 +1,6 @@
-//! Turn-based placeholder combat on prototype dungeon tiles, independent of the client.
+//! Engine-independent prototype gameplay and standalone combat rules.
 
+pub mod combat;
 mod fixed_step;
 
 pub use fixed_step::{
