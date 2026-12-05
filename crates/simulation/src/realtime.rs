@@ -6,6 +6,9 @@ use std::time::Duration;
 
 use tbc_generation::{generate, PathError, Point, Section, Seeds, SECTION_TILES};
 
+mod world;
+pub use world::{RealtimeWorld, WorldError};
+
 use crate::combat::{AttackInputs, CombatError, Health};
 use crate::enemy::{Enemy, EnemyAction, EnemyConfig, EnemyError, Observation};
 use crate::melee::{self, AttackController, DamageInputs, MeleeError, Strike, Target};
@@ -39,6 +42,7 @@ pub enum RealtimeError {
     Enemy(EnemyError),
     Navigation(PathError),
     EnemyUnreachable,
+    LootCountOverflow,
     Finished,
 }
 
@@ -51,6 +55,7 @@ impl fmt::Display for RealtimeError {
             Self::Enemy(error) => write!(f, "enemy: {error}"),
             Self::Navigation(error) => write!(f, "navigation: {error}"),
             Self::EnemyUnreachable => write!(f, "enemy cannot reach the player"),
+            Self::LootCountOverflow => write!(f, "loot count overflow"),
             Self::Finished => write!(f, "encounter is finished; restart to play again"),
         }
     }
@@ -64,7 +69,7 @@ impl Error for RealtimeError {
             Self::Melee(error) => Some(error),
             Self::Enemy(error) => Some(error),
             Self::Navigation(error) => Some(error),
-            Self::EnemyUnreachable | Self::Finished => None,
+            Self::EnemyUnreachable | Self::LootCountOverflow | Self::Finished => None,
         }
     }
 }
@@ -162,6 +167,8 @@ pub struct RealtimeGame {
     waypoint: Option<Vec2>,
     attacks: AttackController,
     loot: Option<Vec2>,
+    loot_collected: u64,
+    winning_loot: bool,
     status: Status,
 }
 
@@ -175,7 +182,16 @@ impl RealtimeGame {
         seeds: Seeds,
         enemy_config: EnemyConfig,
     ) -> Result<Self, RealtimeError> {
-        let section = generate(seeds, (0, 0));
+        Self::in_section(seeds, (0, 0), enemy_config, true)
+    }
+
+    fn in_section(
+        seeds: Seeds,
+        coord: (i32, i32),
+        enemy_config: EnemyConfig,
+        winning_loot: bool,
+    ) -> Result<Self, RealtimeError> {
+        let section = generate(seeds, coord);
         let player = SectionMovement::new(
             &section,
             config(PLAYER_SPEED),
@@ -198,6 +214,8 @@ impl RealtimeGame {
             waypoint: None,
             attacks: AttackController::new(),
             loot: None,
+            loot_collected: 0,
+            winning_loot,
             status: Status::Playing,
         })
     }
@@ -231,6 +249,10 @@ impl RealtimeGame {
     }
     pub fn loot(&self) -> Option<Vec2> {
         self.loot
+    }
+    /// Number of prototype loot pickups in the current run.
+    pub fn loot_collected(&self) -> u64 {
+        self.loot_collected
     }
     pub fn status(&self) -> Status {
         self.status
@@ -283,11 +305,18 @@ impl RealtimeGame {
         }
         if let Some(loot) = self.loot {
             if distance(self.player(), loot) <= LOOT_REACH {
+                self.loot_collected = self
+                    .loot_collected
+                    .checked_add(1)
+                    .ok_or(RealtimeError::LootCountOverflow)?;
                 self.loot = None;
-                self.status = Status::Won;
-                return Ok(());
+                if self.winning_loot {
+                    self.status = Status::Won;
+                    return Ok(());
+                }
             }
         }
+
         if let Some(enemy) = self.enemy() {
             let player = self.player();
             let distance = distance(enemy, player);

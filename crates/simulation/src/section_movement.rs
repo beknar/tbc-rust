@@ -194,4 +194,14 @@ impl SectionMovement {
     pub fn config(&self) -> MovementConfig {
         self.config
     }
+
+    pub(crate) fn in_section(
+        &self,
+        section: &Section,
+        position: Vec2,
+    ) -> Result<Self, SectionMovementError> {
+        let mut next = Self::new(section, self.config, position)?;
+        next.tick = self.tick;
+        Ok(next)
+    }
 }
