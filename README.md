@@ -45,12 +45,14 @@ which contains the 11 downloaded Fab ZIP archives. The separate
 `I:\game assets\3d fab library data cache\VaultCache` directory contains the
 unpacked/cache data and does not contain those ZIP archives.
 
-These paths are local build inputs, not repository contents. Before using an
-asset in a distributable Rust build, verify its license and whether its
-materials, animations, and effects can be exported from Unreal. See
-`claude-ue5\asset_survey\`, `claude-ue5\docs\assets.md`, and
-`claude-ue5\docs\godot-feasibility.md` for the source project's inventory and
-known portability risks.
+These paths are local build inputs, not repository contents. The source
+project's [3D asset survey](https://github.com/beknar/claude-ue5/blob/main/docs/all3dassets.md)
+classifies assets as UE-only, not UE-only, or unknown. Use its classification
+and notes to select non-Unreal candidates; check any bundled Epic content,
+asset-specific terms, and distribution conditions separately. A license that
+permits other engines does not by itself provide a portable file or convert
+Unreal materials, animations, and effects. The source `asset_survey\README.md`
+describes the survey's method and limitations.
 
 ### Optional Warrior3 preview
 
