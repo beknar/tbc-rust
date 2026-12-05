@@ -40,6 +40,26 @@ fn validates_monster_fixture_and_rejects_bad_table() {
 }
 
 #[test]
+fn validates_consumable_fixture_and_rejects_wrong_format() {
+    let exe = env!("CARGO_BIN_EXE_tbc-tools");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/consumables.json");
+    let valid = Command::new(exe)
+        .arg("--items")
+        .arg(fixture)
+        .output()
+        .unwrap();
+    assert!(valid.status.success());
+    assert!(String::from_utf8_lossy(&valid.stdout).contains("2 entries"));
+    let wrong = Command::new(exe)
+        .arg("--items")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/dungeon-chain.json"))
+        .output()
+        .unwrap();
+    assert!(!wrong.status.success());
+    assert!(String::from_utf8_lossy(&wrong.stderr).contains("invalid consumable"));
+}
+
+#[test]
 fn section_command_is_repeatable_and_rejects_bad_input() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
