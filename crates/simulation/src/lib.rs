@@ -1,6 +1,7 @@
-//! Engine-independent prototype gameplay and standalone combat rules.
+//! Engine-independent prototype gameplay and standalone movement and combat rules.
 
 pub mod combat;
+pub mod movement;
 mod fixed_step;
 
 pub use fixed_step::{
