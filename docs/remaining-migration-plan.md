@@ -45,7 +45,10 @@ increment; do not invent missing Unreal measurements.
     Tiered loot, other item families and selection remain open.
   - [x] **04b — Consumable tiers** ([PR #41](https://github.com/beknar/tbc-rust/pull/41)):
     validate the level-5 name-prefix assignments against level-4 consumables.
-    Other item families, tiered selection and RNG remain open.
+    Other item families and source container rules remain open.
+  - [x] **04c — Consumable selection** ([PR #42](https://github.com/beknar/tbc-rust/pull/42)):
+    select from a tier-filtered consumable pool with explicit, resumable
+    prototype RNG. Other item families and source RNG parity remain open.
 - [ ] **05 — Loot and inventory slice:** integrate initial source-derived
   drops, pickup, inventory capacity and basic equipment with HUD and
   deterministic end-to-end tests.
