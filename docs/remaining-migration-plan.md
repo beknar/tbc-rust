@@ -31,6 +31,9 @@ increment; do not invent missing Unreal measurements.
 - [ ] **04 — Source item and loot tables:** identify and validate the actual
   source schemas and portable fixtures; add deterministic selection with
   explicit RNG state, errors and boundary tests.
+  - [x] **04a — Consumable schema** ([PR #37](https://github.com/beknar/tbc-rust/pull/37)):
+    validate the level-4 consumable definitions and expose a CLI check.
+    Tiered loot, other item families and selection remain open.
 - [ ] **05 — Loot and inventory slice:** integrate initial source-derived
   drops, pickup, inventory capacity and basic equipment with HUD and
   deterministic end-to-end tests.
