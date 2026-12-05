@@ -35,13 +35,15 @@ broader migration plan.
 - [x] **00 — Reviewed plan** ([PR #31](https://github.com/beknar/tbc-rust/pull/31)):
   publish this plan, identify dependencies and unknowns, and build the merged
   Linux and Windows release executables.
-- [ ] **01 — Player melee rules:** implement and test input validation,
+- [x] **01 — Player melee rules** ([PR #32](https://github.com/beknar/tbc-rust/pull/32)):
+  implement and test input validation,
   distance/radius/arc and vertical-span hit boundaries, including close
   targets, zero direction, dead targets and multiple targets. Cover the
   attack-in-progress eligibility and per-weapon cooldown measured from attack
   start, with explicit damage inputs; distinguish melee from spell-only rules
   and do not pretend to implement every bonus. Keep behavior deterministic.
-- [ ] **02 — Enemy combat state:** implement a deterministic, configurable
+- [x] **02 — Enemy combat state** ([PR #33](https://github.com/beknar/tbc-rust/pull/33)):
+  implement a deterministic, configurable
   single-enemy state machine for noticing, path-gated aggro, loss of aggro,
   windup/hit/end, cooldown, damage interruption, and death. Verify exact
   boundary/order cases and invalid configurations; omit unsupported source
