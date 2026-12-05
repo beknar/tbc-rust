@@ -37,9 +37,10 @@ increment; do not invent missing Unreal measurements.
     update placeholder floor, actors and camera on transitions; test input
     round trips and restart from another section. Rendered combat validation
     followed separately.
-  - [x] **03c — Rendered route smoke:** drive combat, pickup, a portal round
-    trip and restart with the renderer active and check captured frames.
-    Broader traversal, visual inspection and platform checks remain open.
+  - [x] **03c — Rendered route smoke** ([PR #46](https://github.com/beknar/tbc-rust/pull/46)):
+    drive combat, pickup, a portal round trip and restart with the renderer
+    active and check captured frames. Broader traversal, visual inspection and
+    platform checks remain open.
 - [ ] **04 — Source item and loot tables:** identify and validate the actual
   source schemas and portable fixtures; add deterministic selection with
   explicit RNG state, errors and boundary tests.
