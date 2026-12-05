@@ -71,6 +71,11 @@ test without licensed assets on shared machines unless explicitly permitted.
 - [ ] **03 — Combat rules:** port documented player health, damage, cooldowns,
   and attack windows from source, separating them from rendering; cover
   boundaries, damage, death, and repeatability.
+  - [x] **03a — Health and attack timing**
+    ([PR #28](https://github.com/beknar/tbc-rust/pull/28)): standalone
+    source-informed health and attack timing; see
+    [combat limitations](combat-first-increment.md). Damage computation,
+    cooldowns, targeting, and gameplay integration remain open.
 - [ ] **04 — Enemy behavior:** port one source enemy's detection, pursuit,
   attack, hurt, and death behavior; test pathing and combat as an integrated
   encounter. State any missing asset/animation-dependent behavior.

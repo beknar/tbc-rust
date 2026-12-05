@@ -1,9 +1,9 @@
-//! Client-independent prototype combat and standalone movement foundations.
+//! Engine-independent prototype gameplay and standalone movement and combat rules.
 
+pub mod combat;
+mod fixed_step;
 pub mod movement;
 pub mod section_movement;
-
-mod fixed_step;
 
 pub use fixed_step::{
     AdvanceReport, FixedStepClock, FixedStepError, Replay, ReplayAction, ReplayError, ReplayRunner,
