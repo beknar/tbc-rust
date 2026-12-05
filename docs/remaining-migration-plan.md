@@ -15,7 +15,8 @@ increment; do not invent missing Unreal measurements.
 
 ## Milestones
 
-- [ ] **00 — Review and publish this plan.**
+- [x] **00 — Review and publish this plan**
+  ([PR #35](https://github.com/beknar/tbc-rust/pull/35)).
 - [ ] **01 — Section adjacency:** define and validate matching portals,
   coordinate overflow and deterministic neighboring sections without a
   renderer. Test all directions, boundary failures and multiple seeds.
