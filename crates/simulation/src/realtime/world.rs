@@ -1,13 +1,17 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
+use std::sync::Arc;
 
-use tbc_generation::{Point, PortalError, Seeds, SECTION_TILES};
+use tbc_data::{Consumable, ConsumableTable, ConsumableTiers};
+use tbc_generation::{Point, PortalError, Seeds, Stream, SECTION_TILES};
 
 use super::{
     centre, prototype_enemy_config, tile, EnemyConfig, Input, RealtimeError, RealtimeGame,
     ACTOR_RADIUS, TILE_SIZE_CM,
 };
+use crate::inventory::{ConsumableInventory, InventoryError};
+use crate::loot::{ConsumablePool, LootError};
 use crate::Status;
 
 /// Failure to advance the world or move through a portal.
@@ -17,6 +21,9 @@ pub enum WorldError {
     Portal(PortalError),
     NotAtPortal,
     MismatchedPortal,
+    Loot(LootError),
+    Inventory(InventoryError),
+    MissingDrop,
 }
 
 impl fmt::Display for WorldError {
@@ -26,6 +33,9 @@ impl fmt::Display for WorldError {
             Self::Portal(error) => write!(f, "portal: {error}"),
             Self::NotAtPortal => write!(f, "player is not on the selected portal tile"),
             Self::MismatchedPortal => write!(f, "neighbor has no matching open portal"),
+            Self::Loot(error) => write!(f, "consumable loot: {error}"),
+            Self::Inventory(error) => write!(f, "inventory: {error}"),
+            Self::MissingDrop => write!(f, "collected loot has no selected consumable"),
         }
     }
 }
@@ -35,7 +45,9 @@ impl Error for WorldError {
         match self {
             Self::Game(error) => Some(error),
             Self::Portal(error) => Some(error),
-            Self::NotAtPortal | Self::MismatchedPortal => None,
+            Self::Loot(error) => Some(error),
+            Self::Inventory(error) => Some(error),
+            Self::NotAtPortal | Self::MismatchedPortal | Self::MissingDrop => None,
         }
     }
 }
@@ -48,6 +60,17 @@ pub struct RealtimeWorld {
     coord: (i32, i32),
     current: RealtimeGame,
     visited: BTreeMap<(i32, i32), RealtimeGame>,
+    consumables: Option<ConsumableDrops>,
+}
+
+#[derive(Clone, Debug)]
+struct ConsumableDrops {
+    table: Arc<ConsumableTable>,
+    tiers: Arc<ConsumableTiers>,
+    tier: u32,
+    random: Stream,
+    pending: BTreeMap<(i32, i32), Consumable>,
+    inventory: ConsumableInventory,
 }
 
 impl RealtimeWorld {
@@ -67,7 +90,44 @@ impl RealtimeWorld {
             coord: (0, 0),
             current: RealtimeGame::in_section(seeds, (0, 0), enemy_config, false)?,
             visited: BTreeMap::new(),
+            consumables: None,
         })
+    }
+
+    /// Opt in to prototype consumable drops using validated source-format tables.
+    pub fn with_consumable_drops(
+        seeds: Seeds,
+        enemy_config: EnemyConfig,
+        table: ConsumableTable,
+        tiers: ConsumableTiers,
+        tier: u32,
+        loot_seed: u64,
+    ) -> Result<Self, WorldError> {
+        ConsumablePool::new(&table, &tiers, tier).map_err(WorldError::Loot)?;
+        let mut world = Self::with_enemy_config(seeds, enemy_config).map_err(WorldError::Game)?;
+        world.consumables = Some(ConsumableDrops {
+            table: Arc::new(table),
+            tiers: Arc::new(tiers),
+            tier,
+            random: Stream::new(loot_seed),
+            pending: BTreeMap::new(),
+            inventory: ConsumableInventory::default(),
+        });
+        Ok(world)
+    }
+
+    /// Inventory in opt-in consumable mode, otherwise `None`.
+    pub fn inventory(&self) -> Option<&ConsumableInventory> {
+        self.consumables.as_ref().map(|drops| &drops.inventory)
+    }
+
+    /// Selected consumable at the current section's visible loot, if any.
+    pub fn loot_item(&self) -> Option<&str> {
+        self.consumables
+            .as_ref()?
+            .pending
+            .get(&self.coord)
+            .map(|item| item.name.as_str())
     }
 
     pub fn coord(&self) -> (i32, i32) {
@@ -85,7 +145,29 @@ impl RealtimeWorld {
     /// Apply one fixed tick, crossing an open edge when movement reaches it.
     /// As with the underlying encounter, an error can follow a partial tick.
     pub fn step(&mut self, input: Input) -> Result<(), WorldError> {
+        let was_alive = self.current.enemy().is_some();
+        let previous_count = self.current.loot_collected();
         self.current.step(input).map_err(WorldError::Game)?;
+        if let Some(drops) = &mut self.consumables {
+            if was_alive && self.current.enemy().is_none() {
+                let pool = ConsumablePool::new(&drops.table, &drops.tiers, drops.tier)
+                    .map_err(WorldError::Loot)?;
+                drops
+                    .pending
+                    .insert(self.coord, pool.draw(&mut drops.random).clone());
+            }
+            if self.current.loot_collected() != previous_count {
+                let item = drops
+                    .pending
+                    .get(&self.coord)
+                    .ok_or(WorldError::MissingDrop)?;
+                drops
+                    .inventory
+                    .add(item, 1)
+                    .map_err(WorldError::Inventory)?;
+                drops.pending.remove(&self.coord);
+            }
+        }
         if self.current.status != Status::Playing {
             return Ok(());
         }

@@ -1,3 +1,4 @@
+use tbc_data::{parse_consumable_tiers, parse_consumables};
 use tbc_generation::{Point, Seeds};
 use tbc_simulation::movement::Vec2;
 use tbc_simulation::realtime::{
@@ -421,4 +422,150 @@ fn uncollected_loot_remains_in_its_section() {
     apply(&mut world, &mut actions, Action::Enter(back));
     assert_eq!(world.current().loot(), Some(loot));
     assert_eq!(world.current().loot_collected(), 0);
+}
+
+fn consumable_world() -> RealtimeWorld {
+    let mut config = prototype_enemy_config();
+    config.aggro_distance = 0.0;
+    config.max_health = 10.0;
+    let items = parse_consumables(include_str!("../../../fixtures/consumables.json")).unwrap();
+    let tiers =
+        parse_consumable_tiers(r#"{"tiers":{"Example red":[1],"Example food":[1]}}"#).unwrap();
+    RealtimeWorld::with_consumable_drops(SEEDS, config, items, tiers, 1, 0).unwrap()
+}
+
+#[test]
+fn selected_drop_survives_travel_and_pickup_replays() {
+    let mut world = consumable_world();
+    let mut actions = Vec::new();
+    let enemy_tile = tile(world.current().enemy().unwrap());
+    walk(&mut world, &mut actions, enemy_tile, true);
+    for _ in 0..100 {
+        if world.current().enemy().is_none() {
+            break;
+        }
+        apply(
+            &mut world,
+            &mut actions,
+            Action::Step(Input {
+                movement: Vec2::new(0.0, 0.0),
+                attack: true,
+            }),
+        );
+    }
+    let loot = world.current().loot().expect("uncollected loot");
+    let selected = world.loot_item().expect("selected item").to_owned();
+    assert_eq!(selected, "Example food");
+    let portal = world.current().section().portals[0];
+    walk(&mut world, &mut actions, portal, false);
+    assert_eq!(world.loot_item(), Some(selected.as_str()));
+    apply(&mut world, &mut actions, Action::Enter(portal));
+    assert_eq!(world.loot_item(), None);
+    let back = tile(world.current().player());
+    apply(&mut world, &mut actions, Action::Enter(back));
+    assert_eq!(world.loot_item(), Some(selected.as_str()));
+    walk(&mut world, &mut actions, tile(loot), false);
+    assert!(world.current().loot().is_none());
+    assert_eq!(world.loot_item(), None);
+    let inventory = world.inventory().unwrap();
+    assert_eq!(inventory.stacks().len(), 1);
+    assert_eq!(inventory.stacks()[0].name(), selected);
+    assert_eq!(inventory.stacks()[0].count(), 1);
+    let mut replay = consumable_world();
+    for action in actions {
+        match action {
+            Action::Step(input) => replay.step(input).unwrap(),
+            Action::Enter(portal) => replay.enter_portal(portal).unwrap(),
+        }
+    }
+    assert_eq!(replay.inventory(), world.inventory());
+    assert_eq!(replay.current().loot(), world.current().loot());
+}
+
+#[test]
+fn consumable_mode_rejects_an_empty_tier_and_legacy_mode_is_unchanged() {
+    let items = parse_consumables(include_str!("../../../fixtures/consumables.json")).unwrap();
+    let tiers =
+        parse_consumable_tiers(include_str!("../../../fixtures/consumable-tiers.json")).unwrap();
+    assert!(matches!(
+        RealtimeWorld::with_consumable_drops(SEEDS, prototype_enemy_config(), items, tiers, 3, 0),
+        Err(WorldError::Loot(_))
+    ));
+    let legacy = RealtimeWorld::new(SEEDS).unwrap();
+    assert!(legacy.inventory().is_none());
+    assert!(legacy.loot_item().is_none());
+}
+
+#[test]
+fn drop_can_be_picked_up_on_the_killing_tick() {
+    let mut world = consumable_world();
+    let mut actions = Vec::new();
+    let enemy_tile = tile(world.current().enemy().unwrap());
+    walk(&mut world, &mut actions, enemy_tile, false);
+    for _ in 0..100 {
+        if world.current().enemy().is_none() {
+            break;
+        }
+        apply(
+            &mut world,
+            &mut actions,
+            Action::Step(Input {
+                movement: Vec2::new(0.0, 0.0),
+                attack: true,
+            }),
+        );
+    }
+    assert!(world.current().enemy().is_none());
+    assert!(world.current().loot().is_none());
+    assert!(world.loot_item().is_none());
+    assert_eq!(
+        world.inventory().unwrap().stacks()[0].name(),
+        "Example food"
+    );
+    assert_eq!(world.inventory().unwrap().stacks()[0].count(), 1);
+}
+
+#[test]
+fn stream_and_inventory_continue_across_two_sections() {
+    let mut world = consumable_world();
+    let mut actions = Vec::new();
+    for section in 0..2 {
+        let enemy_tile = tile(world.current().enemy().unwrap());
+        walk(&mut world, &mut actions, enemy_tile, false);
+        for _ in 0..100 {
+            if world.current().enemy().is_none() {
+                break;
+            }
+            apply(
+                &mut world,
+                &mut actions,
+                Action::Step(Input {
+                    movement: Vec2::new(0.0, 0.0),
+                    attack: true,
+                }),
+            );
+        }
+        assert!(world.current().enemy().is_none());
+        if section == 0 {
+            let portal = world.current().section().portals[0];
+            walk(&mut world, &mut actions, portal, false);
+            apply(&mut world, &mut actions, Action::Enter(portal));
+        }
+    }
+    let stacks = world.inventory().unwrap().stacks();
+    assert_eq!(
+        stacks
+            .iter()
+            .map(|stack| (stack.name(), stack.count()))
+            .collect::<Vec<_>>(),
+        vec![("Example food", 1), ("Example red", 1)]
+    );
+    let mut replay = consumable_world();
+    for action in actions {
+        match action {
+            Action::Step(input) => replay.step(input).unwrap(),
+            Action::Enter(portal) => replay.enter_portal(portal).unwrap(),
+        }
+    }
+    assert_eq!(replay.inventory(), world.inventory());
 }
