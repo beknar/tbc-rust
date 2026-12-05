@@ -5,8 +5,11 @@ use bevy::gltf::Gltf;
 use bevy::prelude::*;
 use bevy::scene::{SceneInstance, SceneSpawner};
 use bevy::window::{WindowPlugin, WindowResolution};
+use std::time::Duration;
 use tbc_generation::{Point, Seeds, SECTION_TILES};
-use tbc_simulation::{Action, Direction, Game, Status};
+use tbc_simulation::movement::Vec2 as SimVec2;
+use tbc_simulation::realtime::{Input, RealtimeGame, STEP, TILE_SIZE_CM};
+use tbc_simulation::{FixedStepClock, Status};
 
 const TILE: f32 = 1.0;
 const SEEDS: Seeds = Seeds {
@@ -16,12 +19,22 @@ const SEEDS: Seeds = Seeds {
 
 #[derive(Resource)]
 struct Session {
-    game: Game,
+    game: RealtimeGame,
+    clock: FixedStepClock,
+    attack_pending: bool,
     error: Option<String>,
 }
 
-#[derive(Resource)]
-struct Repeat(Timer);
+impl Session {
+    fn new() -> Self {
+        Self {
+            game: RealtimeGame::new(SEEDS).expect("prototype encounter configuration is valid"),
+            clock: FixedStepClock::new(STEP).expect("prototype step is nonzero"),
+            attack_pending: false,
+            error: None,
+        }
+    }
+}
 
 #[derive(Resource)]
 struct ClientOptions {
@@ -60,11 +73,7 @@ fn main() -> AppExit {
         }),
         ..default()
     }))
-    .insert_resource(Session {
-        game: Game::new(SEEDS),
-        error: None,
-    })
-    .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
+    .insert_resource(Session::new())
     .insert_resource(ClientOptions {
         warrior: args.iter().any(|arg| arg == "--warrior"),
     })
@@ -94,8 +103,17 @@ fn tile_position(point: Point, height: f32) -> Vec3 {
     )
 }
 
-fn camera_transform(player: Point) -> Transform {
-    let target = tile_position(player, 0.0);
+fn world_position(position: SimVec2, height: f32) -> Vec3 {
+    let half = SECTION_TILES as f32 * TILE / 2.0;
+    Vec3::new(
+        position.x as f32 / TILE_SIZE_CM as f32 * TILE - half,
+        height,
+        half - position.y as f32 / TILE_SIZE_CM as f32 * TILE,
+    )
+}
+
+fn camera_transform(player: SimVec2) -> Transform {
+    let target = world_position(player, 0.0);
     Transform::from_translation(target + Vec3::new(0.0, 18.0, 14.0)).looking_at(target, Vec3::Y)
 }
 
@@ -150,7 +168,7 @@ fn setup(
         commands.spawn((
             SceneBundle {
                 scene: scene.clone(),
-                transform: Transform::from_translation(tile_position(session.game.player(), 0.05)),
+                transform: Transform::from_translation(world_position(session.game.player(), 0.05)),
                 ..default()
             },
             ActorVisual::PlayerModel,
@@ -166,7 +184,7 @@ fn setup(
             PbrBundle {
                 mesh: actor_mesh.clone(),
                 material: player_material,
-                transform: Transform::from_translation(tile_position(session.game.player(), 0.55)),
+                transform: Transform::from_translation(world_position(session.game.player(), 0.55)),
                 ..default()
             },
             ActorVisual::Player,
@@ -176,12 +194,8 @@ fn setup(
         PbrBundle {
             mesh: actor_mesh,
             material: enemy_material,
-            transform: Transform::from_translation(tile_position(
-                session
-                    .game
-                    .enemy()
-                    .expect("new encounter has an enemy")
-                    .position,
+            transform: Transform::from_translation(world_position(
+                session.game.enemy().expect("new encounter has an enemy"),
                 0.55,
             )),
             ..default()
@@ -192,7 +206,7 @@ fn setup(
         PbrBundle {
             mesh: loot_mesh,
             material: loot_material,
-            transform: Transform::from_translation(tile_position(session.game.player(), 0.2)),
+            transform: Transform::from_translation(world_position(session.game.player(), 0.2)),
             visibility: Visibility::Hidden,
             ..default()
         },
@@ -269,69 +283,72 @@ fn check_warrior(
     }
 }
 
-fn selected_action(keys: &ButtonInput<KeyCode>) -> Option<Action> {
-    let active = |key| keys.pressed(key) || keys.just_pressed(key);
-    if active(KeyCode::Space) {
-        Some(Action::Attack)
-    } else if active(KeyCode::KeyW) || active(KeyCode::ArrowUp) {
-        Some(Action::Move(Direction::North))
-    } else if active(KeyCode::KeyS) || active(KeyCode::ArrowDown) {
-        Some(Action::Move(Direction::South))
-    } else if active(KeyCode::KeyD) || active(KeyCode::ArrowRight) {
-        Some(Action::Move(Direction::East))
-    } else if active(KeyCode::KeyA) || active(KeyCode::ArrowLeft) {
-        Some(Action::Move(Direction::West))
-    } else if active(KeyCode::Period) {
-        Some(Action::Wait)
-    } else {
-        None
-    }
-}
-
-fn action_just_pressed(keys: &ButtonInput<KeyCode>, action: Action) -> bool {
-    let codes: &[KeyCode] = match action {
-        Action::Move(Direction::North) => &[KeyCode::KeyW, KeyCode::ArrowUp],
-        Action::Move(Direction::South) => &[KeyCode::KeyS, KeyCode::ArrowDown],
-        Action::Move(Direction::East) => &[KeyCode::KeyD, KeyCode::ArrowRight],
-        Action::Move(Direction::West) => &[KeyCode::KeyA, KeyCode::ArrowLeft],
-        Action::Attack => &[KeyCode::Space],
-        Action::Wait => &[KeyCode::Period],
+fn movement_input(keys: &ButtonInput<KeyCode>) -> SimVec2 {
+    let axis = |positive: bool, negative: bool| {
+        f64::from(u8::from(positive)) - f64::from(u8::from(negative))
     };
-    codes.iter().any(|key| keys.just_pressed(*key))
+    SimVec2::new(
+        axis(
+            keys.pressed(KeyCode::KeyD) || keys.pressed(KeyCode::ArrowRight),
+            keys.pressed(KeyCode::KeyA) || keys.pressed(KeyCode::ArrowLeft),
+        ),
+        axis(
+            keys.pressed(KeyCode::KeyW) || keys.pressed(KeyCode::ArrowUp),
+            keys.pressed(KeyCode::KeyS) || keys.pressed(KeyCode::ArrowDown),
+        ),
+    )
 }
 
 fn handle_input(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
-    mut repeat: ResMut<Repeat>,
     mut session: ResMut<Session>,
     warrior: Option<Res<WarriorLoad>>,
 ) {
     if keys.just_pressed(KeyCode::KeyR) {
-        session.game = Game::new(SEEDS);
-        if !warrior.as_ref().is_some_and(|load| load.failed) {
-            session.error = None;
-        }
+        let error = if warrior.as_ref().is_some_and(|load| load.failed) {
+            session.error.take()
+        } else {
+            None
+        };
+        *session = Session::new();
+        session.error = error;
         return;
     }
-    repeat.0.tick(time.delta());
     if session.game.status() != Status::Playing
         || session.error.is_some()
         || warrior.is_some_and(|load| !load.ready)
     {
         return;
     }
-    let Some(action) = selected_action(&keys) else {
-        return;
-    };
-    let pressed = action_just_pressed(&keys, action);
-    if pressed {
-        repeat.0.reset();
+    session.attack_pending |= keys.just_pressed(KeyCode::Space);
+    // Drop excess elapsed time after a stall rather than executing an unbounded
+    // catch-up loop on the rendering thread.
+    let elapsed = time.delta().min(Duration::from_millis(200));
+    if time.delta() > elapsed {
+        warn!("simulation elapsed time capped after a long frame");
     }
-    if pressed || repeat.0.just_finished() {
-        if let Err(error) = session.game.step(action) {
+    let ticks = match session.clock.advance(elapsed) {
+        Ok(ticks) => ticks,
+        Err(error) => {
             error!("simulation stopped: {error}");
             session.error = Some(error.to_string());
+            return;
+        }
+    };
+    for _ in 0..ticks {
+        let input = Input {
+            movement: movement_input(&keys),
+            attack: keys.pressed(KeyCode::Space) || session.attack_pending,
+        };
+        session.attack_pending = false;
+        if let Err(error) = session.game.step(input) {
+            error!("simulation stopped: {error}");
+            session.error = Some(error.to_string());
+            break;
+        }
+        if session.game.status() != Status::Playing {
+            break;
         }
     }
 }
@@ -349,11 +366,11 @@ fn render_state(
         let (point, height) = match actor {
             ActorVisual::Player => (Some(game.player()), 0.55),
             ActorVisual::PlayerModel => (Some(game.player()), 0.05),
-            ActorVisual::Monster => (game.enemy().map(|enemy| enemy.position), 0.55),
+            ActorVisual::Monster => (game.enemy(), 0.55),
             ActorVisual::Loot => (game.loot(), 0.2),
         };
         *visibility = if let Some(point) = point {
-            transform.translation = tile_position(point, height);
+            transform.translation = world_position(point, height);
             Visibility::Visible
         } else {
             Visibility::Hidden
@@ -364,15 +381,15 @@ fn render_state(
         Status::Dead => "You died. Press R to restart.",
         Status::Won => "Loot collected! Press R to restart.",
     };
-    let enemy_hp = game.enemy().map_or(0, |enemy| enemy.health);
+    let enemy_hp = game.enemy_health();
     let loading = if warrior.is_some_and(|load| !load.ready && !load.failed) {
         "\nLoading Warrior3..."
     } else {
         ""
     };
     hud.single_mut().sections[0].value = format!(
-        "PROTOTYPE | Health: {} | Enemy: {} | Turn: {}\nWASD/arrows move  Space attack  . wait  R restart\n{}{}{}",
-        game.health(), enemy_hp, game.turns(), outcome,
+        "REAL-TIME PROTOTYPE | Health: {} | Enemy: {} | Tick: {}\nWASD/arrows move  Space attack  R restart\n{}{}{}",
+        game.health(), enemy_hp, game.tick(), outcome,
         loading,
         session.error.as_ref().map_or(String::new(), |error| format!("\nERROR: {error}"))
     );
@@ -387,13 +404,21 @@ struct SmokeTimer {
 fn smoke_exit(
     time: Res<Time>,
     mut timer: ResMut<SmokeTimer>,
+    session: Res<Session>,
     warrior: Option<Res<WarriorLoad>>,
-    asset_server: Res<AssetServer>,
-    instances: Query<&SceneInstance, With<ActorVisual>>,
-    spawner: Res<SceneSpawner>,
+    (asset_server, instances, spawner): (
+        Res<AssetServer>,
+        Query<&SceneInstance, With<ActorVisual>>,
+        Res<SceneSpawner>,
+    ),
     mut exit: EventWriter<AppExit>,
 ) {
     timer.timeout.tick(time.delta());
+    if let Some(error) = &session.error {
+        error!("prototype smoke failed: {error}");
+        exit.send(AppExit::error());
+        return;
+    }
     if warrior.as_ref().is_some_and(|load| load.failed) {
         error!("prototype smoke failed: Warrior3 could not be loaded");
         exit.send(AppExit::error());
@@ -402,8 +427,7 @@ fn smoke_exit(
     if warrior.as_ref().is_some_and(|load| load.ready)
         && timer.ready.tick(time.delta()).just_finished()
     {
-        info!("prototype client smoke completed");
-        exit.send(AppExit::Success);
+        finish_smoke(&session, &mut exit);
         return;
     }
     if timer.timeout.finished() {
@@ -421,6 +445,20 @@ fn smoke_exit(
                 return;
             }
         }
+        finish_smoke(&session, &mut exit);
+    }
+}
+
+fn finish_smoke(session: &Session, exit: &mut EventWriter<AppExit>) {
+    let start = session.game.section().rooms[25].lane;
+    let start = SimVec2::new(
+        (start.x as f64 + 0.5) * TILE_SIZE_CM,
+        (start.y as f64 + 0.5) * TILE_SIZE_CM,
+    );
+    if session.game.tick() == 0 || session.game.enemy() == Some(start) {
+        error!("prototype smoke failed: real-time encounter did not advance");
+        exit.send(AppExit::error());
+    } else {
         info!("prototype client smoke completed");
         exit.send(AppExit::Success);
     }
@@ -443,22 +481,26 @@ mod tests {
         );
         assert_eq!(origin.y, 0.55);
         assert_eq!(
-            camera_transform(Point { x: 41, y: 40 }).translation
-                - camera_transform(Point { x: 40, y: 40 }).translation,
+            camera_transform(SimVec2::new(41.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM)).translation
+                - camera_transform(SimVec2::new(40.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM))
+                    .translation,
             Vec3::X
+        );
+        assert_eq!(
+            world_position(SimVec2::new(40.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM), 0.55),
+            origin
         );
     }
 
     #[test]
-    fn maps_controls_to_simulation_actions() {
+    fn maps_controls_to_continuous_axes() {
         let mut keys = ButtonInput::default();
-        assert_eq!(selected_action(&keys), None);
+        assert_eq!(movement_input(&keys), SimVec2::new(0.0, 0.0));
         keys.press(KeyCode::KeyW);
-        assert_eq!(selected_action(&keys), Some(Action::Move(Direction::North)));
-        keys.press(KeyCode::Space);
-        assert_eq!(selected_action(&keys), Some(Action::Attack));
-        keys.release(KeyCode::Space);
-        assert_eq!(selected_action(&keys), Some(Action::Attack));
+        keys.press(KeyCode::KeyD);
+        assert_eq!(movement_input(&keys), SimVec2::new(1.0, 1.0));
+        keys.press(KeyCode::KeyA);
+        assert_eq!(movement_input(&keys), SimVec2::new(0.0, 1.0));
     }
 
     #[test]
@@ -466,39 +508,59 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .insert_resource(ButtonInput::<KeyCode>::default())
-            .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
-            .insert_resource(Session {
-                game: Game::new(SEEDS),
-                error: None,
-            })
+            .insert_resource(Session::new())
             .add_systems(Update, handle_input);
-        let initial = app.world().resource::<Session>().game.clone();
+        let initial = app.world().resource::<Session>().game.player();
         app.world_mut()
             .resource_mut::<Time>()
-            .advance_by(std::time::Duration::from_millis(120));
+            .advance_by(Duration::from_millis(120));
         app.update();
-        app.world_mut()
-            .resource_mut::<Time>()
-            .advance_by(std::time::Duration::ZERO);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::KeyW);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(20));
         app.update();
+        let game = &app.world().resource::<Session>().game;
+        assert_eq!(game.tick(), 7);
+        assert!(game.player().y > initial.y);
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.reset_all();
+        keys.press(KeyCode::KeyR);
+        app.update();
+        assert_eq!(app.world().resource::<Session>().game.player(), initial);
+        assert_eq!(app.world().resource::<Session>().game.tick(), 0);
+    }
+
+    #[test]
+    fn attack_press_waits_for_tick_and_catch_up_is_bounded() {
+        let mut app = App::new();
+        app.insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(Session::new())
+            .add_systems(Update, handle_input);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Space);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(5));
+        app.update();
+        assert!(app.world().resource::<Session>().attack_pending);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .release(KeyCode::Space);
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()
             .clear();
         app.world_mut()
             .resource_mut::<Time>()
-            .advance_by(std::time::Duration::from_millis(30));
+            .advance_by(Duration::from_millis(500));
         app.update();
-        let game = &app.world().resource::<Session>().game;
-        assert_eq!(game.turns(), 1);
-        assert_eq!(game.player().y, initial.player().y + 1);
-        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-        keys.reset_all();
-        keys.press(KeyCode::KeyR);
-        app.update();
-        assert_eq!(app.world().resource::<Session>().game, initial);
+        let session = app.world().resource::<Session>();
+        assert!(!session.attack_pending);
+        assert_eq!(session.game.tick(), 10);
     }
 
     #[test]
@@ -506,10 +568,9 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .insert_resource(ButtonInput::<KeyCode>::default())
-            .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
             .insert_resource(Session {
-                game: Game::new(SEEDS),
                 error: Some("asset load failed".into()),
+                ..Session::new()
             })
             .insert_resource(WarriorLoad {
                 root: Handle::default(),
@@ -533,11 +594,7 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .insert_resource(ButtonInput::<KeyCode>::default())
-            .insert_resource(Repeat(Timer::from_seconds(0.14, TimerMode::Repeating)))
-            .insert_resource(Session {
-                game: Game::new(SEEDS),
-                error: None,
-            })
+            .insert_resource(Session::new())
             .insert_resource(WarriorLoad {
                 root: Handle::default(),
                 scene: Handle::default(),
@@ -549,6 +606,10 @@ mod tests {
             .resource_mut::<ButtonInput<KeyCode>>()
             .press(KeyCode::KeyW);
         app.update();
-        assert_eq!(app.world().resource::<Session>().game.turns(), 0);
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(Duration::from_millis(100));
+        app.update();
+        assert_eq!(app.world().resource::<Session>().game.tick(), 0);
     }
 }

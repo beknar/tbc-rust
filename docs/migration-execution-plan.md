@@ -9,7 +9,7 @@ criteria passed, not that the whole game or source parity is complete.
 
 ## Starting point and constraints
 
-The existing client is a turn-based prototype with placeholder combat, loot,
+The existing client is a real-time prototype with placeholder combat, loot,
 and geometry. Generation is deterministic but not source-identical. Warrior3
 is a static optional preview. Prepared source audio is locally imported but not
 connected to the client. Inventory, persistence, town, wilderness, WebGPU and
@@ -85,6 +85,10 @@ test without licensed assets on shared machines unless explicitly permitted.
 - [ ] **05 — Real-time client:** integrate fixed-step input and movement,
   camera, collision, HUD, restart, and combat into Bevy; test headless
   commands and a bounded graphical smoke test.
+  - [ ] **05a — Real-time prototype encounter:** replace the turn-based client
+    loop with fixed-tick movement, placeholder enemy pursuit and melee, and
+    loot. Source combat and enemy parity, transitions, and full acceptance
+    remain open.
 - [ ] **06 — Room transitions and loot:** add connected section transitions,
   initial source-derived loot, and an end-to-end scripted route covering combat and
   collection; maintain world state across transitions.
