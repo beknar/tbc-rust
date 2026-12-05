@@ -47,10 +47,7 @@ impl Wall {
     }
 
     fn contains_interior(self, point: Vec2) -> bool {
-        point.x > self.min.x
-            && point.x < self.max.x
-            && point.y > self.min.y
-            && point.y < self.max.y
+        point.x > self.min.x && point.x < self.max.x && point.y > self.min.y && point.y < self.max.y
     }
 }
 
@@ -67,7 +64,9 @@ impl fmt::Display for MovementError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::InvalidWall => "wall must have finite, increasing bounds",
-            Self::InvalidInput => "movement arguments must be finite and nonnegative where required",
+            Self::InvalidInput => {
+                "movement arguments must be finite and nonnegative where required"
+            }
             Self::OutOfRange => "movement arithmetic exceeded the finite range",
             Self::StartInsideWall => "starting footprint overlaps a wall",
         };
@@ -180,13 +179,10 @@ mod tests {
             move_with_walls(v(0.0, 0.0), v(0.5, 0.0), 10.0, 1.0, 0.0, &[]),
             Ok(v(5.0, 0.0))
         );
-        let diagonal =
-            move_with_walls(v(0.0, 0.0), v(1.0, 1.0), 10.0, 1.0, 0.0, &[]).unwrap();
+        let diagonal = move_with_walls(v(0.0, 0.0), v(1.0, 1.0), 10.0, 1.0, 0.0, &[]).unwrap();
         assert!((diagonal.x.hypot(diagonal.y) - 10.0).abs() < 1e-12);
-        let huge = move_with_walls(
-            v(0.0, 0.0), v(f64::MAX, f64::MAX), 10.0, 1.0, 0.0, &[],
-        )
-        .unwrap();
+        let huge =
+            move_with_walls(v(0.0, 0.0), v(f64::MAX, f64::MAX), 10.0, 1.0, 0.0, &[]).unwrap();
         assert_eq!(huge, diagonal);
     }
 

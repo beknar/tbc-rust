@@ -20,7 +20,15 @@ fn large_sweeps_stop_at_nearest_wall_in_both_directions() {
     assert_eq!(forward, v(4.0, 0.0));
     let backward = move_with_walls(v(30.0, 0.0), v(-1.0, 0.0), 100.0, 10.0, 1.0, &walls).unwrap();
     assert_eq!(backward, v(22.0, 0.0));
-    let vertical = move_with_walls(v(0.0, 0.0), v(0.0, 1.0), 100.0, 10.0, 1.0, &[wall(-10.0, 5.0, 10.0, 6.0)]).unwrap();
+    let vertical = move_with_walls(
+        v(0.0, 0.0),
+        v(0.0, 1.0),
+        100.0,
+        10.0,
+        1.0,
+        &[wall(-10.0, 5.0, 10.0, 6.0)],
+    )
+    .unwrap();
     assert_eq!(vertical, v(0.0, 4.0));
 }
 
@@ -48,13 +56,22 @@ fn repeated_steps_match_single_step_in_free_space_and_along_wall() {
             stepped = move_with_walls(stepped, v(1.0, 1.0), 10.0, 0.1, 1.0, walls).unwrap();
         }
         near(stepped, single);
-        assert_eq!(single, move_with_walls(start, v(1.0, 1.0), 10.0, 2.0, 1.0, walls).unwrap());
+        assert_eq!(
+            single,
+            move_with_walls(start, v(1.0, 1.0), 10.0, 2.0, 1.0, walls).unwrap()
+        );
     }
 }
 
 #[test]
 fn wall_endpoint_uses_square_footprint_and_allows_edge_contact() {
     let walls = [wall(5.0, 5.0, 6.0, 6.0)];
-    assert_eq!(move_with_walls(v(0.0, 4.5), v(1.0, 0.0), 10.0, 1.0, 1.0, &walls).unwrap(), v(4.0, 4.5));
-    assert_eq!(move_with_walls(v(0.0, 4.0), v(1.0, 0.0), 10.0, 1.0, 1.0, &walls).unwrap(), v(10.0, 4.0));
+    assert_eq!(
+        move_with_walls(v(0.0, 4.5), v(1.0, 0.0), 10.0, 1.0, 1.0, &walls).unwrap(),
+        v(4.0, 4.5)
+    );
+    assert_eq!(
+        move_with_walls(v(0.0, 4.0), v(1.0, 0.0), 10.0, 1.0, 1.0, &walls).unwrap(),
+        v(10.0, 4.0)
+    );
 }
