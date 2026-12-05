@@ -20,9 +20,9 @@ frame partitions and verifies that game turns remain action-driven.
 
 - The interval is caller-configured, not measured from Unreal.
 - The replay harness itself adds no continuous movement, collision, attack
-  cooldown, hit window, animation timing, or frame-delta gameplay. A separate
-  [standalone combat model](combat-first-increment.md) now models attack
-  timing but is not integrated into the harness.
+  cooldown, hit window, animation timing, or frame-delta gameplay. The separate
+  [movement](movement.md) and [combat](combat-first-increment.md) models are
+  not integrated into the harness.
 - The Rust encounter's health/damage values, enemy placement and AI, tile
   navigation, loot and outcome are still prototype behavior. Replay does not
   make them source-accurate.
