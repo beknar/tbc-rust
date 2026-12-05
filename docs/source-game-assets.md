@@ -39,7 +39,13 @@ sections of the source attribution require their own review.
 
 The separate [third-party audio survey](third-party-audio-survey.md) records
 local license evidence and unresolved terms for the source sound and music
-libraries.
+libraries. On the source machine, 360 prepared WAVs across all 77 manifest
+sets were imported into ignored `assets\tbc\audio` after the owner confirmed
+the applicable licenses and workstation conditions. Their source manifest and
+prepared index are retained alongside them. The
+[SHA-256 inventory](source-audio-sha256.json) allows reproducible,
+non-overwriting imports of that exact snapshot. It does not independently
+establish licensing or prove audio playback or source-game parity.
 
 ## Portable source-used models
 
