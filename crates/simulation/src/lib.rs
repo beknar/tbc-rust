@@ -3,6 +3,7 @@
 pub mod combat;
 mod fixed_step;
 pub mod movement;
+pub mod realtime;
 pub mod section_movement;
 
 pub use fixed_step::{

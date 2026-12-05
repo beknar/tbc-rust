@@ -189,7 +189,7 @@ local candidates and unresolved license and export checks.
 ## Current status
 
 The workspace validates source tables and provides an initial playable,
-3D Bevy prototype backed by an engine-independent, turn-based simulation.
+3D Bevy prototype backed by an engine-independent, real-time simulation.
 This is not the finished 3D game: the following overhead view uses placeholder
 floor tiles and enemy, the combat numbers and loot are placeholders, and only
 the optional Warrior3 import is available. The workspace pins
@@ -209,15 +209,18 @@ cargo test --locked -p tbc-simulation
 cargo run --locked -p tbc-client
 ```
 
-In the client, use WASD or arrows to move, Space to attack an adjacent enemy,
-`.` to wait, and R to restart. Each input advances a turn: blocked moves and
-missed attacks still give the enemy a turn. Defeat the red cuboid and step on
+In the client, hold WASD or arrows to move, hold Space to attack, and press R
+to restart. The enemy pursues and attacks even when the player is idle. Defeat
+the red cuboid and move onto
 the gold loot to win. The cyan cuboid is the default player. With no flags,
 only generated colored shapes are used; no local assets are needed. The
 optional Warrior3 preview is a static model and does not animate yet.
-`--encounter` runs a deterministic
-fight and loot collection headlessly using the same simulation. These rules and
-values are prototypes, not measured source combat or physics.
+`--encounter` still runs the earlier, separate turn-based deterministic
+fight and loot collection headlessly. The client uses a 50 Hz fixed-tick
+real-time prototype with a bounded 200 ms per-frame catch-up; excess frame
+time is dropped with a warning. Its enemy, health, attack timing, damage,
+and loot are placeholders, not measured source combat or physics. There are
+no enemy/player body collisions, facing, animation, or section transitions.
 The benchmark runs the same scripted encounter repeatedly, including section
 generation and pathfinding, and reports total and mean wall-clock nanoseconds.
 Use a release build, record the worker, toolchain, seeds, iteration count and
@@ -228,6 +231,12 @@ On 2026-12-04, `192.168.1.59` (Intel i5-4570T, Rust 1.84.1, Linux
 6.14.0-32-generic) ran the command above in 72,107,921 ns and 66,077,443 ns
 across two runs. The preceding one-minute load averages were 0.30 and 0.75;
 these shared-host samples are an initial baseline, not a performance guarantee.
+
+The real-time simulation has a separate manual performance probe:
+`cargo test --release --locked -p tbc-simulation --test realtime realtime_performance_probe -- --ignored --nocapture`.
+On `192.168.1.59` on 2026-12-05 it ran 6,000 idle pursuit ticks over 20
+generated encounters in 72.7 ms (12,120 ns/tick including generation; 1-minute
+load 1.04). This is one shared-host sample, not a graphics benchmark or guarantee.
 
 The simulation crate also exposes an engine-independent fixed-duration clock
 and tick-indexed replay adapter around the unchanged turn-based `Game::step`.
