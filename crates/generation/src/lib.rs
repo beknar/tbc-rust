@@ -8,7 +8,9 @@ pub const BLOCKS: usize = 7;
 pub const SECTION_TILES: usize = BLOCK_TILES * BLOCKS;
 
 mod navigation;
+mod portals;
 pub use navigation::PathError;
+pub use portals::{PortalDestination, PortalError};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Point {
