@@ -1,0 +1,8 @@
+{
+  "_note": "Synthetic level-5 loot document fragment",
+  "tiers": {
+    "_note": "Name prefixes and exact names",
+    "Example red": [1],
+    "Example food": [2]
+  }
+}

@@ -60,6 +60,26 @@ fn validates_consumable_fixture_and_rejects_wrong_format() {
 }
 
 #[test]
+fn validates_consumable_tier_assignments() {
+    let exe = env!("CARGO_BIN_EXE_tbc-tools");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let run = |tiers: &str| {
+        Command::new(exe)
+            .arg("--item-tiers")
+            .arg(root.join("consumables.json"))
+            .arg(root.join(tiers))
+            .output()
+            .unwrap()
+    };
+    let valid = run("consumable-tiers.json");
+    assert!(valid.status.success());
+    assert!(String::from_utf8_lossy(&valid.stdout).contains("2 consumables"));
+    let invalid = run("dungeon-chain.json");
+    assert!(!invalid.status.success());
+    assert!(String::from_utf8_lossy(&invalid.stderr).contains("tier"));
+}
+
+#[test]
 fn section_command_is_repeatable_and_rejects_bad_input() {
     let run = || {
         Command::new(env!("CARGO_BIN_EXE_tbc-tools"))
