@@ -14,6 +14,8 @@ use tbc_simulation::realtime::{
 };
 use tbc_simulation::{FixedStepClock, Status};
 
+mod route_smoke;
+
 const TILE: f32 = 1.0;
 const SEEDS: Seeds = Seeds {
     start: 20261011,
@@ -145,8 +147,27 @@ struct FloorVisual {
 fn main() -> AppExit {
     let args: Vec<_> = std::env::args().skip(1).collect();
     let smoke = args.iter().any(|arg| arg == "--smoke");
+    let route_smoke = args.iter().any(|arg| arg == "--route-smoke");
+    if route_smoke
+        && (!args.iter().any(|arg| arg == "--world")
+            || smoke
+            || args
+                .iter()
+                .any(|arg| arg == "--consumables" || arg == "--warrior"))
+    {
+        eprintln!("--route-smoke requires --world and cannot be combined with --smoke, --warrior or --consumables");
+        return AppExit::error();
+    }
     let session = match Session::consumable_paths(&args).and_then(|paths| match paths {
         Some((items, tiers)) => Session::consumable_session(items, tiers),
+        None if route_smoke => {
+            let mut enemy = prototype_enemy_config();
+            enemy.aggro_distance = 0.0;
+            enemy.max_health = 10.0;
+            RealtimeWorld::with_enemy_config(SEEDS, enemy)
+                .map(Session::from_world)
+                .map_err(|error| error.to_string())
+        }
         None if args.iter().any(|arg| arg == "--world") => Ok(Session::new_world()),
         None => Ok(Session::new()),
     }) {
@@ -160,7 +181,11 @@ fn main() -> AppExit {
     app.add_plugins(DefaultPlugins.set(WindowPlugin {
         primary_window: Some(Window {
             title: "TBC Rust - prototype".into(),
-            resolution: WindowResolution::new(1000.0, 900.0),
+            resolution: if route_smoke {
+                WindowResolution::new(480.0, 360.0)
+            } else {
+                WindowResolution::new(1000.0, 900.0)
+            },
             ..default()
         }),
         ..default()
@@ -174,6 +199,13 @@ fn main() -> AppExit {
         Update,
         (check_warrior, handle_input, render_floor, render_state).chain(),
     );
+    if route_smoke {
+        app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
+            Duration::from_millis(60),
+        ))
+        .insert_resource(route_smoke::RouteSmoke::default())
+        .add_systems(Update, route_smoke::drive_route.before(handle_input));
+    }
     if smoke {
         let seconds = if args.iter().any(|arg| arg == "--warrior") {
             180.0
