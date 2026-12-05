@@ -220,7 +220,10 @@ fight and loot collection headlessly. The client uses a 50 Hz fixed-tick
 real-time prototype with a bounded 200 ms per-frame catch-up; excess frame
 time is dropped with a warning. Its enemy, health, attack timing, damage,
 and loot are placeholders, not measured source combat or physics. There are
-no enemy/player body collisions, animation, or section transitions. See
+no enemy/player body collisions or animation. The opt-in `--world` mode adds
+prototype section transitions and persistent in-memory encounters; see
+[persistent sections](docs/persistent-sections.md). The default mode remains
+the single-section encounter. See
 [real-time combat](docs/realtime-combat.md) for the implemented rules and limits.
 The benchmark runs the same scripted encounter repeatedly, including section
 generation and pathfinding, and reports total and mean wall-clock nanoseconds.
