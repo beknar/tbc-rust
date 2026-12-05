@@ -10,6 +10,33 @@ The inventory also includes audio, fonts, generated geometry, and other content
 not covered by the 3D survey. Do not equate a referenced pack with every asset
 inside that pack being used or licensed identically.
 
+## Level-used 3D pack survey cross-reference
+
+The [pack cross-reference](source-level-pack-survey.csv) records each of the
+95 rows in the source attribution's level-used section, including the source
+line, pack listing, usage, survey keys, decisions, and survey notes. It uses
+the source documents at revision
+[`0e7ac1da7939e4768de3ea5bdd9e9ffb3747ceb6`](https://github.com/beknar/claude-ue5/tree/0e7ac1da7939e4768de3ea5bdd9e9ffb3747ceb6).
+For the three Unity rows without backticked folder names, the matched keys are
+`Content/Soldier`, `Content/Creatures_Insects_Pack`, and
+`Content/Humanoids_Monsters_Pack`, respectively.
+
+Each row has at least one matched key classified **Not UE only**. Two rows
+also name folders without corresponding survey keys: Office's `StarterContent`
+and the Asian Spirit Tree Temple's generic `Levels`, `LevelSequence`,
+`Blueprints`, and `VFX` folders. Missing keys are explicitly marked, not
+classified by inference. The survey flags bundled Epic Starter Content in Dark
+Fantasy Weapons, House On A Hill, Office, and Mountain; the Soldier key flags
+Quinn-retargeted locomotion. These exceptions are not cleared by the pack's
+general classification. The survey's notes are preserved in the CSV.
+
+These are pack or folder classifications, not proof of each acquisition's
+license, file-level eligibility, portable format, or runtime import. Several
+rows group multiple listings, and some entries reference only galleries.
+Apart from Soldier 02 below, the third-party packs have not been imported by
+this cross-reference. The separate sound, music, font, engine, and project-made
+sections of the source attribution require their own review.
+
 ## Portable source-used models
 
 The following unmodified GLBs are in `E:\code\claude-ue5\ai models` and are
