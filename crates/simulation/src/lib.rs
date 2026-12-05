@@ -2,6 +2,12 @@
 
 pub mod movement;
 
+mod fixed_step;
+
+pub use fixed_step::{
+    AdvanceReport, FixedStepClock, FixedStepError, Replay, ReplayAction, ReplayError, ReplayRunner,
+};
+
 use std::error::Error;
 use std::fmt;
 use tbc_generation::{generate, PathError, Point, Section, Seeds, SECTION_TILES};
