@@ -37,6 +37,10 @@ Apart from Soldier 02 below, the third-party packs have not been imported by
 this cross-reference. The separate sound, music, font, engine, and project-made
 sections of the source attribution require their own review.
 
+The separate [third-party audio survey](third-party-audio-survey.md) records
+local license evidence and unresolved terms for the source sound and music
+libraries.
+
 ## Portable source-used models
 
 The following unmodified GLBs are in `E:\code\claude-ue5\ai models` and are

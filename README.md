@@ -89,6 +89,10 @@ See the [source-game asset inventory](docs/source-game-assets.md) for the batch,
 credits, and remaining asset work. Only Warrior3 is currently wired into the
 client; importing the other files does not imply they are playable.
 
+The [third-party audio survey](docs/third-party-audio-survey.md) records
+source sound and music provenance, local license evidence, and remaining
+licensing questions. It does not import or redistribute audio.
+
 The source game's SIL Open Font License fonts and their copyright/license
 notices can also be imported:
 
