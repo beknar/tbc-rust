@@ -99,6 +99,16 @@ cargo run --locked -p tbc-tools -- --import-fonts "E:\code\claude-ue5\claude_ue5
 The client does not yet use these fonts. Keep the accompanying notices when
 distributing them; see the [inventory](docs/source-game-assets.md).
 
+The source-used Dystopia Soldier 02 can be converted locally with Blender 5.1:
+
+```powershell
+& "C:\Program Files\Blender Foundation\Blender 5.1\blender.exe" -b --factory-startup --python-exit-code 1 --python tools\convert_soldier.py -- "E:\code\claude-ue5\claude_ue5\SourceArt" assets
+```
+
+This produces an ignored GLB with the source-built skin, clips and albedo
+textures; see the [inventory](docs/source-game-assets.md) for rights and
+conversion limitations. It is not yet used by the client.
+
 ## Remote Linux compute farm
 
 The local LAN has six prepared Linux workers for Rust builds, deterministic

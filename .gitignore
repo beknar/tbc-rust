@@ -3,6 +3,8 @@
 /exports/
 /captures/
 /builds/
+__pycache__/
+*.pyc
 *.uasset
 *.umap
 *.fbx
