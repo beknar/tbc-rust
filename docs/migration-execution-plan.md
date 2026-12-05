@@ -63,7 +63,8 @@ test without licensed assets on shared machines unless explicitly permitted.
   - [x] **02a — Movement foundation**
     ([PR #26](https://github.com/beknar/tbc-rust/pull/26)): a standalone kinematic approximation
     with swept wall collision; see [movement approximation](movement.md).
-  - [ ] **02b — Fixed-tick generated-section movement:** an opt-in simulation
+  - [x] **02b — Fixed-tick generated-section movement**
+    ([PR #29](https://github.com/beknar/tbc-rust/pull/29)): an opt-in simulation
     uses generated solid tiles as approximate walls; see
     [movement approximation](movement.md). Client integration, measured source
     collision and full acceptance remain open.
