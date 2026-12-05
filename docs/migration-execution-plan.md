@@ -60,9 +60,10 @@ test without licensed assets on shared machines unless explicitly permitted.
 - [ ] **02 — Movement and collision:** add time-based player motion and
   collision against explicit dungeon geometry; test blocked movement,
   corners, large steps, and fixed-timestep repeatability.
-  A standalone first increment exists in `tbc-simulation::movement`; see
-  [movement approximation](movement.md). Dungeon geometry and client
-  integration, source measurements, and full acceptance remain open.
+  - [x] **02a — Movement foundation:** a standalone kinematic approximation
+    with swept wall collision; see [movement approximation](movement.md).
+    Dungeon geometry and client integration, source measurements, and full
+    acceptance remain open.
 - [ ] **03 — Combat rules:** port documented player health, damage, cooldowns,
   and attack windows from source, separating them from rendering; cover
   boundaries, damage, death, and repeatability.
