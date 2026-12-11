@@ -8,6 +8,7 @@ use std::fmt;
 mod consumable_tiers;
 mod consumables;
 mod monsters;
+mod parity;
 mod weapons;
 pub use consumable_tiers::{parse_consumable_tiers, ConsumableTiers, ConsumableTiersError};
 pub use consumables::{
@@ -15,6 +16,12 @@ pub use consumables::{
 };
 pub use monsters::{
     parse_monster_tiers, Monster, MonsterAbility, MonsterTable, MonsterTableError, TierMultipliers,
+};
+pub use parity::{
+    parse_ue5_parity_baseline, ContainerBaseline, EnemyAttackTrace, GeneratorBaseline,
+    MonsterDefBaseline, ParityBaselineError, PlayerAttackTrace, PlayerBaseline, PortalBaseline,
+    RoomBaseline, RouteBaseline, SectionBaseline, SpawnedMonsterBaseline, Ue5ParityBaseline,
+    WallTraceBaseline, WeaponDefBaseline,
 };
 pub use weapons::{parse_weapons, Weapon, WeaponKind, WeaponTable, WeaponTableError};
 

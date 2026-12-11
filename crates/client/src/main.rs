@@ -2,21 +2,44 @@ use bevy::app::AppExit;
 use bevy::asset::{LoadState, RecursiveDependencyLoadState};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::Gltf;
+use bevy::input::mouse::{MouseMotion, MouseWheel};
 use bevy::prelude::*;
 use bevy::scene::{SceneInstance, SceneSpawner};
 use bevy::window::{WindowPlugin, WindowResolution};
 use std::time::Duration;
 use tbc_data::{parse_consumable_tiers, parse_consumables};
-use tbc_generation::{Point, Section, Seeds, SECTION_TILES};
+use tbc_generation::{Point, Seeds, SECTION_TILES};
 use tbc_simulation::movement::Vec2 as SimVec2;
 use tbc_simulation::realtime::{
     prototype_enemy_config, Input, RealtimeGame, RealtimeWorld, STEP, TILE_SIZE_CM,
 };
 use tbc_simulation::{FixedStepClock, Status};
 
+mod combat_fx;
+mod dungeon_3d;
+mod minimap;
+mod models;
 mod route_smoke;
 
-const TILE: f32 = 1.0;
+use dungeon_3d::{
+    camera_relative_movement, camera_transform, facing_yaw, spawn_section_geometry, world_position,
+    CameraMode, CameraRig, DungeonAssets, DungeonKitScenes, PlayerTorch, SectionCeiling,
+    SectionFloor, SectionProp, SectionWall, MAX_CAMERA_DISTANCE, MAX_CAMERA_PITCH,
+    MIN_CAMERA_DISTANCE, MIN_CAMERA_PITCH, PLAYER_EYE_HEIGHT,
+};
+use models::{
+    attach_hero_weapon, drive_model_animations, resolve_assets_dir, AnimState, AnimatedModel,
+    AttachWeapon,
+};
+use tbc_simulation::enemy::EnemyAction;
+
+type SectionGeometryFilter = Or<(
+    With<SectionFloor>,
+    With<SectionWall>,
+    With<SectionCeiling>,
+    With<SectionProp>,
+)>;
+
 const SEEDS: Seeds = Seeds {
     start: 20261011,
     session: 13422,
@@ -29,17 +52,23 @@ struct Session {
     initial_world: Option<RealtimeWorld>,
     clock: FixedStepClock,
     attack_pending: bool,
+    last_player_pos: SimVec2,
+    player_moving: bool,
     error: Option<String>,
 }
 
 impl Session {
     fn new() -> Self {
+        let game = RealtimeGame::new(SEEDS).expect("prototype encounter configuration is valid");
+        let last_player_pos = game.player();
         Self {
-            game: RealtimeGame::new(SEEDS).expect("prototype encounter configuration is valid"),
+            game,
             world: None,
             initial_world: None,
             clock: FixedStepClock::new(STEP).expect("prototype step is nonzero"),
             attack_pending: false,
+            last_player_pos,
+            player_moving: false,
             error: None,
         }
     }
@@ -49,9 +78,11 @@ impl Session {
     }
 
     fn from_world(world: RealtimeWorld) -> Self {
+        let last_player_pos = world.current().player();
         Self {
             initial_world: Some(world.clone()),
             world: Some(world),
+            last_player_pos,
             ..Self::new()
         }
     }
@@ -112,6 +143,8 @@ impl Session {
 #[derive(Resource)]
 struct ClientOptions {
     warrior: bool,
+    auto_models: bool,
+    assets_dir: std::path::PathBuf,
 }
 
 #[derive(Resource)]
@@ -126,23 +159,16 @@ struct WarriorLoad {
 enum ActorVisual {
     Player,
     PlayerModel,
-    Facing,
     Monster,
+    MonsterModel,
     Loot,
 }
+#[derive(Component)]
+struct PlayerWeapon;
 #[derive(Component)]
 struct Hud;
 #[derive(Component)]
 struct FollowCamera;
-#[derive(Component)]
-struct SectionFloor;
-
-#[derive(Resource)]
-struct FloorVisual {
-    coord: (i32, i32),
-    mesh: Handle<Mesh>,
-    material: Handle<StandardMaterial>,
-}
 
 fn main() -> AppExit {
     let args: Vec<_> = std::env::args().skip(1).collect();
@@ -177,27 +203,53 @@ fn main() -> AppExit {
             return AppExit::error();
         }
     };
+    let assets_dir = resolve_assets_dir();
     let mut app = App::new();
-    app.add_plugins(DefaultPlugins.set(WindowPlugin {
-        primary_window: Some(Window {
-            title: "TBC Rust - prototype".into(),
-            resolution: if route_smoke {
-                WindowResolution::new(480.0, 360.0)
-            } else {
-                WindowResolution::new(1000.0, 900.0)
-            },
-            ..default()
-        }),
-        ..default()
-    }))
+    app.add_plugins(
+        DefaultPlugins
+            .set(AssetPlugin {
+                file_path: assets_dir.to_string_lossy().into_owned(),
+                ..default()
+            })
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "TBC Rust - 3D Dungeon".into(),
+                    resolution: if route_smoke {
+                        WindowResolution::new(480.0, 360.0)
+                    } else {
+                        WindowResolution::new(1000.0, 900.0)
+                    },
+                    ..default()
+                }),
+                ..default()
+            }),
+    )
+    .insert_resource(ClearColor(Color::srgb(0.03, 0.03, 0.05)))
     .insert_resource(session)
+    .insert_resource(CameraRig::default())
     .insert_resource(ClientOptions {
         warrior: args.iter().any(|arg| arg == "--warrior"),
+        auto_models: !smoke && !route_smoke,
+        assets_dir,
     })
-    .add_systems(Startup, setup)
+    .add_systems(
+        Startup,
+        (setup, minimap::setup_minimap, combat_fx::setup_combat_fx),
+    )
     .add_systems(
         Update,
-        (check_warrior, handle_input, render_floor, render_state).chain(),
+        (
+            check_warrior,
+            update_camera_rig,
+            handle_input,
+            render_floor,
+            combat_fx::update_combat_fx,
+            render_state,
+            minimap::update_minimap,
+            drive_model_animations,
+            attach_hero_weapon,
+        )
+            .chain(),
     );
     if route_smoke {
         app.insert_resource(bevy::time::TimeUpdateStrategy::ManualDuration(
@@ -221,57 +273,11 @@ fn main() -> AppExit {
     app.run()
 }
 
-fn tile_position(point: Point, height: f32) -> Vec3 {
-    let half = SECTION_TILES as f32 * TILE / 2.0;
-    Vec3::new(
-        point.x as f32 * TILE - half + TILE / 2.0,
-        height,
-        half - point.y as f32 * TILE - TILE / 2.0,
-    )
-}
-
-fn world_position(position: SimVec2, height: f32) -> Vec3 {
-    let half = SECTION_TILES as f32 * TILE / 2.0;
-    Vec3::new(
-        position.x as f32 / TILE_SIZE_CM as f32 * TILE - half,
-        height,
-        half - position.y as f32 / TILE_SIZE_CM as f32 * TILE,
-    )
-}
-
-fn camera_transform(player: SimVec2) -> Transform {
-    let target = world_position(player, 0.0);
-    Transform::from_translation(target + Vec3::new(0.0, 18.0, 14.0)).looking_at(target, Vec3::Y)
-}
-
-fn spawn_floor(
-    commands: &mut Commands,
-    section: &Section,
-    mesh: &Handle<Mesh>,
-    material: &Handle<StandardMaterial>,
-) {
-    for y in 0..SECTION_TILES {
-        for x in 0..SECTION_TILES {
-            let point = Point { x, y };
-            if section.is_walkable(point) {
-                commands.spawn((
-                    PbrBundle {
-                        mesh: mesh.clone(),
-                        material: material.clone(),
-                        transform: Transform::from_translation(tile_position(point, 0.0)),
-                        ..default()
-                    },
-                    SectionFloor,
-                ));
-            }
-        }
-    }
-}
-
 fn setup(
     mut commands: Commands,
     session: Res<Session>,
     options: Res<ClientOptions>,
+    rig: Res<CameraRig>,
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -279,113 +285,308 @@ fn setup(
     commands.spawn((
         Camera3dBundle {
             tonemapping: Tonemapping::Reinhard,
-            projection: OrthographicProjection {
-                scaling_mode: bevy::render::camera::ScalingMode::FixedVertical(22.0),
+            projection: Projection::Perspective(PerspectiveProjection {
+                fov: 60_f32.to_radians(),
+                near: 0.08,
+                far: 80.0,
                 ..default()
-            }
-            .into(),
-            transform: camera_transform(session.current().player()),
+            }),
+            transform: camera_transform(
+                session.current().player(),
+                *rig,
+                Some(session.current().section()),
+            ),
+            ..default()
+        },
+        FogSettings {
+            color: Color::srgb(0.03, 0.03, 0.05),
+            falloff: FogFalloff::Linear {
+                start: 6.0,
+                end: 22.0,
+            },
             ..default()
         },
         FollowCamera,
     ));
     commands.insert_resource(AmbientLight {
-        color: Color::WHITE,
-        brightness: 10000.0,
+        color: Color::srgb(0.55, 0.62, 0.78),
+        brightness: 260.0,
     });
-    let floor_mesh = meshes.add(Cuboid::new(TILE - 0.03, 0.1, TILE - 0.03));
-    let actor_mesh = meshes.add(Cuboid::new(0.7, 1.0, 0.7));
-    let loot_mesh = meshes.add(Cuboid::new(0.5, 0.3, 0.5));
-    let floor_material = materials.add(Color::srgb(0.30, 0.32, 0.36));
-    let player_material = materials.add(Color::srgb(0.25, 0.85, 1.0));
-    let enemy_material = materials.add(Color::srgb(0.95, 0.25, 0.25));
-    let loot_material = materials.add(Color::srgb(1.0, 0.85, 0.1));
-    spawn_floor(
+    commands.spawn(DirectionalLightBundle {
+        directional_light: DirectionalLight {
+            color: Color::srgb(0.75, 0.80, 0.95),
+            illuminance: 650.0,
+            shadows_enabled: false,
+            ..default()
+        },
+        transform: Transform::from_xyz(6.0, 12.0, 4.0).looking_at(Vec3::ZERO, Vec3::Y),
+        ..default()
+    });
+    // Warm torchlight carried by the hero so nearby 3D walls, floors and enemies are well lit.
+    commands.spawn((
+        PointLightBundle {
+            point_light: PointLight {
+                color: Color::srgb(1.0, 0.78, 0.48),
+                intensity: 85_000.0,
+                range: 12.0,
+                shadows_enabled: false,
+                ..default()
+            },
+            transform: Transform::from_translation(world_position(
+                session.current().player(),
+                PLAYER_EYE_HEIGHT + 0.5,
+            )),
+            ..default()
+        },
+        PlayerTorch,
+    ));
+
+    let kit_dir = options.assets_dir.join("tbc/dungeon");
+    let kit = if options.auto_models
+        && kit_dir.join("floor.glb").is_file()
+        && kit_dir.join("wall.glb").is_file()
+    {
+        Some(DungeonKitScenes {
+            floor: asset_server.load("tbc/dungeon/floor.glb#Scene0"),
+            floor_detail: asset_server.load("tbc/dungeon/floor-detail.glb#Scene0"),
+            wall: asset_server.load("tbc/dungeon/wall.glb#Scene0"),
+            column: asset_server.load("tbc/dungeon/column.glb#Scene0"),
+            gate: asset_server.load("tbc/dungeon/gate.glb#Scene0"),
+            barrel: asset_server.load("tbc/dungeon/barrel.glb#Scene0"),
+        })
+    } else {
+        None
+    };
+    let dungeon_assets = DungeonAssets::new(session.coord(), &mut meshes, &mut materials, kit);
+    spawn_section_geometry(
         &mut commands,
         session.current().section(),
-        &floor_mesh,
-        &floor_material,
+        &dungeon_assets,
+        rig.mode == CameraMode::ThirdPerson,
     );
-    commands.insert_resource(FloorVisual {
-        coord: session.coord(),
-        mesh: floor_mesh,
-        material: floor_material,
+    commands.insert_resource(dungeon_assets);
+
+    let player_body_mesh = meshes.add(Cuboid::new(0.28, 0.44, 0.18));
+    let player_head_mesh = meshes.add(Sphere::new(0.12));
+    let sword_mesh = meshes.add(Cuboid::new(0.05, 0.05, 0.46));
+    let enemy_body_mesh = meshes.add(Cuboid::new(0.32, 0.46, 0.24));
+    let enemy_head_mesh = meshes.add(Sphere::new(0.13));
+    let loot_mesh = meshes.add(Cuboid::new(0.28, 0.20, 0.22));
+    let player_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.22, 0.56, 0.82),
+        perceptual_roughness: 0.45,
+        metallic: 0.35,
+        ..default()
     });
-    if options.warrior {
-        let root = asset_server.load("tbc/warrior3.glb");
-        let scene = asset_server.load("tbc/warrior3.glb#Scene0");
-        commands.spawn((
+    let skin_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.86, 0.74, 0.64),
+        perceptual_roughness: 0.75,
+        ..default()
+    });
+    let blade_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.85, 0.88, 0.94),
+        metallic: 0.85,
+        perceptual_roughness: 0.2,
+        ..default()
+    });
+    let enemy_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(0.78, 0.18, 0.16),
+        perceptual_roughness: 0.6,
+        ..default()
+    });
+    let enemy_eye_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(1.0, 0.35, 0.1),
+        emissive: LinearRgba::new(3.0, 0.8, 0.1, 1.0),
+        unlit: true,
+        ..default()
+    });
+    let loot_material = materials.add(StandardMaterial {
+        base_color: Color::srgb(1.0, 0.82, 0.12),
+        emissive: LinearRgba::new(1.2, 0.9, 0.1, 1.0),
+        metallic: 0.6,
+        perceptual_roughness: 0.25,
+        ..default()
+    });
+
+    let use_warrior_model = options.warrior
+        || (options.auto_models && options.assets_dir.join("tbc/warrior3.glb").is_file());
+    if use_warrior_model {
+        let root: Handle<Gltf> = asset_server.load("tbc/warrior3.glb");
+        let scene: Handle<Scene> = asset_server.load("tbc/warrior3.glb#Scene0");
+        let mut entity_cmds = commands.spawn((
             SceneBundle {
                 scene: scene.clone(),
                 transform: Transform::from_translation(world_position(
                     session.current().player(),
                     0.05,
-                )),
+                ))
+                .with_scale(Vec3::splat(0.62)),
                 ..default()
             },
             ActorVisual::PlayerModel,
+            AnimatedModel::new(root.clone()),
         ));
-        commands.insert_resource(WarriorLoad {
-            root,
-            scene,
-            ready: false,
-            failed: false,
-        });
+        if options.assets_dir.join("tbc/warrior-sword.glb").is_file() {
+            // SM_Sword_1 from claude-ue5: origin is the blade tip, hilt is at y = 0.69 m
+            // (so hilt->tip is -Y). In Warrior3's hand_r frame, -X points forward (+Z in model
+            // space). Rotating -90 deg around Z maps -Y -> -X (blade forward) and places the
+            // hilt at (+0.69 * scale, 0, 0), so translating by (-0.69 * scale, 0.04, 0) seats
+            // the hilt right in her palm with the blade pointing forward.
+            let scale = 0.606;
+            entity_cmds.insert(AttachWeapon {
+                bone_name: "hand_r",
+                scene: asset_server.load("tbc/warrior-sword.glb#Scene0"),
+                transform: Transform::from_xyz(-0.69 * scale, 0.04, 0.0)
+                    .with_rotation(Quat::from_rotation_z(-std::f32::consts::FRAC_PI_2))
+                    .with_scale(Vec3::splat(scale)),
+                attached: false,
+            });
+        } else if kit_dir.join("weapon-sword.glb").is_file() {
+            entity_cmds.insert(AttachWeapon {
+                bone_name: "hand_r",
+                scene: asset_server.load("tbc/dungeon/weapon-sword.glb#Scene0"),
+                transform: Transform::from_xyz(0.0, 0.04, 0.02)
+                    .with_rotation(Quat::from_rotation_x(std::f32::consts::FRAC_PI_2))
+                    .with_scale(Vec3::splat(1.25)),
+                attached: false,
+            });
+        }
+        if options.warrior {
+            commands.insert_resource(WarriorLoad {
+                root,
+                scene,
+                ready: false,
+                failed: false,
+            });
+        }
+    } else {
+        commands
+            .spawn((
+                PbrBundle {
+                    mesh: player_body_mesh,
+                    material: player_material,
+                    transform: Transform::from_translation(world_position(
+                        session.current().player(),
+                        0.28,
+                    )),
+                    ..default()
+                },
+                ActorVisual::Player,
+            ))
+            .with_children(|parent| {
+                parent.spawn(PbrBundle {
+                    mesh: player_head_mesh,
+                    material: skin_material,
+                    transform: Transform::from_xyz(0.0, 0.32, 0.0),
+                    ..default()
+                });
+                parent.spawn((
+                    PbrBundle {
+                        mesh: sword_mesh,
+                        material: blade_material,
+                        transform: Transform::from_xyz(0.18, 0.04, -0.22),
+                        ..default()
+                    },
+                    PlayerWeapon,
+                ));
+            });
+    }
+    let enemy_pos = session
+        .current()
+        .enemy()
+        .expect("new encounter has an enemy");
+    let enemy_glb = if options.auto_models {
+        if options.assets_dir.join("tbc/dungeon-monster.glb").is_file() {
+            // Bipedal humanoid Monster_01 is ~1.95 m tall upright (y=0..1.95);
+            // 0.34 maps it to ~0.66 world units alongside Warrior3 (0.62).
+            Some(("tbc/dungeon-monster.glb", 0.34))
+        } else if options.assets_dir.join("tbc/aurorim low.glb").is_file() {
+            Some(("tbc/aurorim low.glb", 0.72))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let Some((glb_path, scale)) = enemy_glb {
+        let root: Handle<Gltf> = asset_server.load(glb_path);
+        let scene: Handle<Scene> = asset_server.load(format!("{glb_path}#Scene0"));
+        commands.spawn((
+            SceneBundle {
+                scene,
+                transform: Transform::from_translation(world_position(enemy_pos, 0.05))
+                    .with_scale(Vec3::splat(scale)),
+                ..default()
+            },
+            ActorVisual::MonsterModel,
+            AnimatedModel::new(root),
+        ));
+    } else {
+        commands
+            .spawn((
+                PbrBundle {
+                    mesh: enemy_body_mesh,
+                    material: enemy_material,
+                    transform: Transform::from_translation(world_position(enemy_pos, 0.28)),
+                    ..default()
+                },
+                ActorVisual::Monster,
+            ))
+            .with_children(|parent| {
+                parent.spawn(PbrBundle {
+                    mesh: enemy_head_mesh,
+                    material: enemy_eye_material,
+                    transform: Transform::from_xyz(0.0, 0.32, 0.0),
+                    ..default()
+                });
+            });
+    }
+    if options.auto_models && kit_dir.join("chest.glb").is_file() {
+        commands.spawn((
+            SceneBundle {
+                scene: asset_server.load("tbc/dungeon/chest.glb#Scene0"),
+                transform: Transform::from_translation(world_position(
+                    session.current().player(),
+                    0.08,
+                ))
+                .with_scale(Vec3::splat(0.75)),
+                visibility: Visibility::Hidden,
+                ..default()
+            },
+            ActorVisual::Loot,
+        ));
     } else {
         commands.spawn((
             PbrBundle {
-                mesh: actor_mesh.clone(),
-                material: player_material,
+                mesh: loot_mesh,
+                material: loot_material,
                 transform: Transform::from_translation(world_position(
                     session.current().player(),
-                    0.55,
+                    0.16,
                 )),
+                visibility: Visibility::Hidden,
                 ..default()
             },
-            ActorVisual::Player,
+            ActorVisual::Loot,
         ));
     }
-    commands.spawn((
-        PbrBundle {
-            mesh: meshes.add(Cuboid::new(0.18, 0.2, 0.18)),
-            material: materials.add(Color::srgb(0.25, 0.85, 1.0)),
-            transform: Transform::from_translation(world_position(session.current().player(), 0.2)),
-            ..default()
-        },
-        ActorVisual::Facing,
-    ));
-    commands.spawn((
-        PbrBundle {
-            mesh: actor_mesh,
-            material: enemy_material,
-            transform: Transform::from_translation(world_position(
-                session
-                    .current()
-                    .enemy()
-                    .expect("new encounter has an enemy"),
-                0.55,
-            )),
-            ..default()
-        },
-        ActorVisual::Monster,
-    ));
-    commands.spawn((
-        PbrBundle {
-            mesh: loot_mesh,
-            material: loot_material,
-            transform: Transform::from_translation(world_position(session.current().player(), 0.2)),
-            visibility: Visibility::Hidden,
-            ..default()
-        },
-        ActorVisual::Loot,
-    ));
+    let hud_font = if options.auto_models
+        && options
+            .assets_dir
+            .join("tbc/fonts/cinzel-600.ttf")
+            .is_file()
+    {
+        asset_server.load("tbc/fonts/cinzel-600.ttf")
+    } else {
+        Handle::default()
+    };
     commands.spawn((
         TextBundle::from_section(
             "",
             TextStyle {
-                font_size: 17.0,
+                font: hud_font,
+                font_size: 16.0,
                 color: Color::WHITE,
-                ..default()
             },
         )
         .with_style(Style {
@@ -394,7 +595,7 @@ fn setup(
             top: Val::Px(8.0),
             ..default()
         })
-        .with_background_color(Color::srgba(0.0, 0.0, 0.0, 0.8)),
+        .with_background_color(Color::srgba(0.0, 0.0, 0.0, 0.72)),
         Hud,
     ));
 }
@@ -450,6 +651,186 @@ fn check_warrior(
     }
 }
 
+const STICK_DEADZONE: f32 = 0.18;
+
+fn deadzone(value: f32) -> f32 {
+    if value.abs() < STICK_DEADZONE {
+        0.0
+    } else {
+        value
+    }
+}
+
+fn gamepad_movement(
+    pads: impl IntoIterator<Item = Gamepad>,
+    axes: Option<&Axis<GamepadAxis>>,
+    buttons: Option<&ButtonInput<GamepadButton>>,
+) -> SimVec2 {
+    let mut x = 0.0_f64;
+    let mut y = 0.0_f64;
+    for pad in pads {
+        if let Some(axes) = axes {
+            let sx = deadzone(
+                axes.get(GamepadAxis::new(pad, GamepadAxisType::LeftStickX))
+                    .unwrap_or(0.0),
+            );
+            let sy = deadzone(
+                axes.get(GamepadAxis::new(pad, GamepadAxisType::LeftStickY))
+                    .unwrap_or(0.0),
+            );
+            if sx != 0.0 || sy != 0.0 {
+                x += f64::from(sx);
+                y += f64::from(sy);
+            }
+        }
+        if let Some(buttons) = buttons {
+            if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::DPadRight)) {
+                x += 1.0;
+            }
+            if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::DPadLeft)) {
+                x -= 1.0;
+            }
+            if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::DPadUp)) {
+                y += 1.0;
+            }
+            if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::DPadDown)) {
+                y -= 1.0;
+            }
+        }
+    }
+    SimVec2::new(x.clamp(-1.0, 1.0), y.clamp(-1.0, 1.0))
+}
+
+fn gamepad_attack(
+    pads: impl IntoIterator<Item = Gamepad>,
+    buttons: Option<&ButtonInput<GamepadButton>>,
+) -> (bool, bool) {
+    let Some(buttons) = buttons else {
+        return (false, false);
+    };
+    let attack_buttons = [
+        GamepadButtonType::West,          // Xbox X
+        GamepadButtonType::RightTrigger,  // Xbox RB
+        GamepadButtonType::RightTrigger2, // Xbox RT
+    ];
+    let mut pressed = false;
+    let mut just_pressed = false;
+    for pad in pads {
+        for kind in attack_buttons {
+            let btn = GamepadButton::new(pad, kind);
+            pressed |= buttons.pressed(btn);
+            just_pressed |= buttons.just_pressed(btn);
+        }
+    }
+    (pressed, just_pressed)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn update_camera_rig(
+    keys: Res<ButtonInput<KeyCode>>,
+    mouse_buttons: Res<ButtonInput<MouseButton>>,
+    mut mouse_motion: EventReader<MouseMotion>,
+    mut mouse_wheel: EventReader<MouseWheel>,
+    gamepads: Option<Res<Gamepads>>,
+    gamepad_axes: Option<Res<Axis<GamepadAxis>>>,
+    gamepad_buttons: Option<Res<ButtonInput<GamepadButton>>>,
+    time: Res<Time>,
+    mut rig: ResMut<CameraRig>,
+    mut camera: Query<&mut Projection, With<FollowCamera>>,
+    mut ceilings: Query<&mut Visibility, With<SectionCeiling>>,
+) {
+    let pad_toggle_cam = gamepads
+        .as_deref()
+        .zip(gamepad_buttons.as_deref())
+        .is_some_and(|(pads, buttons)| {
+            pads.iter().any(|pad| {
+                buttons.just_pressed(GamepadButton::new(pad, GamepadButtonType::RightThumb))
+            })
+        });
+    if keys.just_pressed(KeyCode::KeyC) || pad_toggle_cam {
+        rig.mode = match rig.mode {
+            CameraMode::ThirdPerson => CameraMode::Overhead,
+            CameraMode::Overhead => CameraMode::ThirdPerson,
+        };
+        if let Ok(mut projection) = camera.get_single_mut() {
+            *projection = match rig.mode {
+                CameraMode::ThirdPerson => Projection::Perspective(PerspectiveProjection {
+                    fov: 60_f32.to_radians(),
+                    near: 0.08,
+                    far: 80.0,
+                    ..default()
+                }),
+                CameraMode::Overhead => Projection::Orthographic(OrthographicProjection {
+                    scaling_mode: bevy::render::camera::ScalingMode::FixedVertical(22.0),
+                    ..default()
+                }),
+            };
+        }
+        let ceiling_vis = if rig.mode == CameraMode::ThirdPerson {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        };
+        for mut vis in &mut ceilings {
+            *vis = ceiling_vis;
+        }
+    }
+
+    if rig.mode == CameraMode::ThirdPerson {
+        let dt = time.delta_seconds();
+        let orbit_speed = 2.0;
+        if keys.pressed(KeyCode::KeyQ) {
+            rig.yaw += orbit_speed * dt;
+        }
+        if keys.pressed(KeyCode::KeyE) {
+            rig.yaw -= orbit_speed * dt;
+        }
+        if let Some(pads) = gamepads.as_deref() {
+            for pad in pads.iter() {
+                if let Some(axes) = gamepad_axes.as_deref() {
+                    let rx = deadzone(
+                        axes.get(GamepadAxis::new(pad, GamepadAxisType::RightStickX))
+                            .unwrap_or(0.0),
+                    );
+                    let ry = deadzone(
+                        axes.get(GamepadAxis::new(pad, GamepadAxisType::RightStickY))
+                            .unwrap_or(0.0),
+                    );
+                    rig.yaw -= rx * 2.4 * dt;
+                    rig.pitch =
+                        (rig.pitch - ry * 1.6 * dt).clamp(MIN_CAMERA_PITCH, MAX_CAMERA_PITCH);
+                }
+                if let Some(buttons) = gamepad_buttons.as_deref() {
+                    if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::LeftTrigger)) {
+                        rig.distance = (rig.distance + 2.5 * dt)
+                            .clamp(MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+                    }
+                    if buttons.pressed(GamepadButton::new(pad, GamepadButtonType::LeftTrigger2)) {
+                        rig.distance = (rig.distance - 2.5 * dt)
+                            .clamp(MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+                    }
+                }
+            }
+        }
+        if mouse_buttons.pressed(MouseButton::Right) {
+            for ev in mouse_motion.read() {
+                rig.yaw -= ev.delta.x * 0.005;
+                rig.pitch =
+                    (rig.pitch + ev.delta.y * 0.004).clamp(MIN_CAMERA_PITCH, MAX_CAMERA_PITCH);
+            }
+        } else {
+            mouse_motion.clear();
+        }
+        for ev in mouse_wheel.read() {
+            rig.distance =
+                (rig.distance - ev.y * 0.35).clamp(MIN_CAMERA_DISTANCE, MAX_CAMERA_DISTANCE);
+        }
+    } else {
+        mouse_motion.clear();
+        mouse_wheel.clear();
+    }
+}
+
 fn movement_input(keys: &ButtonInput<KeyCode>) -> SimVec2 {
     let axis = |positive: bool, negative: bool| {
         f64::from(u8::from(positive)) - f64::from(u8::from(negative))
@@ -466,13 +847,25 @@ fn movement_input(keys: &ButtonInput<KeyCode>) -> SimVec2 {
     )
 }
 
+#[allow(clippy::too_many_arguments)]
 fn handle_input(
     keys: Res<ButtonInput<KeyCode>>,
+    gamepads: Option<Res<Gamepads>>,
+    gamepad_axes: Option<Res<Axis<GamepadAxis>>>,
+    gamepad_buttons: Option<Res<ButtonInput<GamepadButton>>>,
     time: Res<Time>,
     mut session: ResMut<Session>,
+    rig: Option<Res<CameraRig>>,
     warrior: Option<Res<WarriorLoad>>,
 ) {
-    if keys.just_pressed(KeyCode::KeyR) {
+    let pad_restart = gamepads
+        .as_deref()
+        .zip(gamepad_buttons.as_deref())
+        .is_some_and(|(pads, buttons)| {
+            pads.iter()
+                .any(|pad| buttons.just_pressed(GamepadButton::new(pad, GamepadButtonType::Start)))
+        });
+    if keys.just_pressed(KeyCode::KeyR) || pad_restart {
         let error = if warrior.as_ref().is_some_and(|load| load.failed) {
             session.error.take()
         } else {
@@ -492,7 +885,11 @@ fn handle_input(
     {
         return;
     }
-    session.attack_pending |= keys.just_pressed(KeyCode::Space);
+    let (pad_attack_held, pad_attack_just) = gamepad_attack(
+        gamepads.as_deref().into_iter().flat_map(Gamepads::iter),
+        gamepad_buttons.as_deref(),
+    );
+    session.attack_pending |= keys.just_pressed(KeyCode::Space) || pad_attack_just;
     // Drop excess elapsed time after a stall rather than executing an unbounded
     // catch-up loop on the rendering thread.
     let elapsed = time.delta().min(Duration::from_millis(200));
@@ -507,10 +904,24 @@ fn handle_input(
             return;
         }
     };
+    let yaw = rig
+        .as_deref()
+        .filter(|rig| rig.mode == CameraMode::ThirdPerson)
+        .map_or(0.0, |rig| rig.yaw);
+    let kb_move = movement_input(&keys);
+    let pad_move = gamepad_movement(
+        gamepads.as_deref().into_iter().flat_map(Gamepads::iter),
+        gamepad_axes.as_deref(),
+        gamepad_buttons.as_deref(),
+    );
+    let combined_move = SimVec2::new(
+        (kb_move.x + pad_move.x).clamp(-1.0, 1.0),
+        (kb_move.y + pad_move.y).clamp(-1.0, 1.0),
+    );
     for _ in 0..ticks {
         let input = Input {
-            movement: movement_input(&keys),
-            attack: keys.pressed(KeyCode::Space) || session.attack_pending,
+            movement: camera_relative_movement(combined_move, yaw),
+            attack: keys.pressed(KeyCode::Space) || pad_attack_held || session.attack_pending,
         };
         session.attack_pending = false;
         let result = if let Some(world) = &mut session.world {
@@ -527,61 +938,176 @@ fn handle_input(
             break;
         }
     }
+    let current_pos = session.current().player();
+    let moved_dist = (current_pos.x - session.last_player_pos.x)
+        .hypot(current_pos.y - session.last_player_pos.y);
+    session.player_moving = moved_dist > 0.5;
+    session.last_player_pos = current_pos;
 }
 
 fn render_floor(
     mut commands: Commands,
     session: Res<Session>,
-    mut floor: ResMut<FloorVisual>,
-    old: Query<Entity, With<SectionFloor>>,
+    rig: Option<Res<CameraRig>>,
+    mut assets: ResMut<DungeonAssets>,
+    old: Query<Entity, SectionGeometryFilter>,
 ) {
-    if floor.coord == session.coord() {
+    if assets.coord == session.coord() {
         return;
     }
     for entity in &old {
-        commands.entity(entity).despawn();
+        commands.entity(entity).despawn_recursive();
     }
-    spawn_floor(
+    let show_ceiling = rig
+        .as_deref()
+        .is_none_or(|rig| rig.mode == CameraMode::ThirdPerson);
+    spawn_section_geometry(
         &mut commands,
         session.current().section(),
-        &floor.mesh,
-        &floor.material,
+        &assets,
+        show_ceiling,
     );
-    floor.coord = session.coord();
+    assets.coord = session.coord();
 }
 
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn render_state(
     session: Res<Session>,
+    rig: Option<Res<CameraRig>>,
+    fx: Option<Res<combat_fx::CombatFxState>>,
     warrior: Option<Res<WarriorLoad>>,
-    mut actors: Query<(&ActorVisual, &mut Transform, &mut Visibility), Without<FollowCamera>>,
-    mut camera: Query<&mut Transform, (With<FollowCamera>, Without<ActorVisual>)>,
+    mut actors: Query<
+        (
+            &ActorVisual,
+            &mut Transform,
+            &mut Visibility,
+            Option<&mut AnimatedModel>,
+        ),
+        (
+            Without<FollowCamera>,
+            Without<PlayerTorch>,
+            Without<PlayerWeapon>,
+            Without<combat_fx::BloodDrop>,
+        ),
+    >,
+    mut weapon: Query<
+        &mut Transform,
+        (
+            With<PlayerWeapon>,
+            Without<ActorVisual>,
+            Without<FollowCamera>,
+            Without<PlayerTorch>,
+            Without<combat_fx::BloodDrop>,
+        ),
+    >,
+    mut torch: Query<
+        &mut Transform,
+        (
+            With<PlayerTorch>,
+            Without<ActorVisual>,
+            Without<FollowCamera>,
+            Without<PlayerWeapon>,
+            Without<combat_fx::BloodDrop>,
+        ),
+    >,
+    mut camera: Query<
+        &mut Transform,
+        (
+            With<FollowCamera>,
+            Without<ActorVisual>,
+            Without<PlayerTorch>,
+            Without<PlayerWeapon>,
+            Without<combat_fx::BloodDrop>,
+        ),
+    >,
     mut hud: Query<&mut Text, With<Hud>>,
 ) {
     let game = session.current();
-    *camera.single_mut() = camera_transform(game.player());
-    for (actor, mut transform, mut visibility) in &mut actors {
-        let (point, height) = match actor {
-            ActorVisual::Player => (Some(game.player()), 0.55),
-            ActorVisual::PlayerModel => (Some(game.player()), 0.05),
-            ActorVisual::Facing => {
-                let player = game.player();
-                let facing = game.facing();
+    let active_rig = rig.as_deref().copied().unwrap_or_default();
+    *camera.single_mut() = camera_transform(game.player(), active_rig, Some(game.section()));
+    if let Ok(mut torch_tf) = torch.get_single_mut() {
+        torch_tf.translation = world_position(game.player(), PLAYER_EYE_HEIGHT + 0.5);
+    }
+    let player_hit_t = fx.as_deref().map_or(0.0, |f| f.player_hit_timer);
+    let enemy_hit_t = fx.as_deref().map_or(0.0, |f| f.enemy_hit_timer);
+    let player_yaw = facing_yaw(game.facing());
+    let player_anim = if player_hit_t > 0.0 {
+        AnimState::Hit
+    } else if game.is_attacking() {
+        AnimState::Attack
+    } else if session.player_moving {
+        AnimState::Move
+    } else {
+        AnimState::Idle
+    };
+    let enemy_anim = if enemy_hit_t > 0.0 || game.enemy_action() == EnemyAction::Stunned {
+        AnimState::Hit
+    } else {
+        match game.enemy_action() {
+            EnemyAction::Swing => AnimState::Attack,
+            EnemyAction::Chase => AnimState::Move,
+            _ => AnimState::Idle,
+        }
+    };
+    let player_recoil = (player_hit_t / 0.42).clamp(0.0, 1.0) * 0.28;
+    let enemy_recoil = (enemy_hit_t / 0.45).clamp(0.0, 1.0) * 0.34;
+    for (actor, mut transform, mut visibility, anim) in &mut actors {
+        let (point, height, yaw, recoil, desired_anim) = match actor {
+            ActorVisual::Player => (
+                Some(game.player()),
+                0.28,
+                Some(player_yaw),
+                player_recoil,
+                None,
+            ),
+            ActorVisual::PlayerModel => (
+                Some(game.player()),
+                0.05,
+                Some(player_yaw + std::f32::consts::PI),
+                player_recoil,
+                Some(player_anim),
+            ),
+            ActorVisual::Monster => {
+                let enemy_yaw = game.enemy().map(|enemy| {
+                    let player = game.player();
+                    facing_yaw(SimVec2::new(player.x - enemy.x, player.y - enemy.y))
+                });
+                (game.enemy(), 0.28, enemy_yaw, enemy_recoil, None)
+            }
+            ActorVisual::MonsterModel => {
+                let enemy_yaw = game.enemy().map(|enemy| {
+                    let player = game.player();
+                    facing_yaw(SimVec2::new(player.x - enemy.x, player.y - enemy.y))
+                        + std::f32::consts::PI
+                });
                 (
-                    Some(SimVec2::new(
-                        player.x + facing.x * 165.0,
-                        player.y + facing.y * 165.0,
-                    )),
-                    0.2,
+                    game.enemy(),
+                    0.05,
+                    enemy_yaw,
+                    enemy_recoil,
+                    Some(enemy_anim),
                 )
             }
-            ActorVisual::Monster => (game.enemy(), 0.55),
-            ActorVisual::Loot => (game.loot(), 0.2),
+            ActorVisual::Loot => (game.loot(), 0.16, None, 0.0, None),
         };
+        if let (Some(mut model), Some(state)) = (anim, desired_anim) {
+            model.desired = state;
+        }
         *visibility = if let Some(point) = point {
             transform.translation = world_position(point, height);
+            if let Some(yaw) = yaw {
+                transform.rotation = Quat::from_rotation_y(yaw) * Quat::from_rotation_x(-recoil);
+            }
             Visibility::Visible
         } else {
             Visibility::Hidden
+        };
+    }
+    if let Ok(mut weapon_tf) = weapon.get_single_mut() {
+        weapon_tf.rotation = if game.is_attacking() {
+            Quat::from_rotation_x(-0.85) * Quat::from_rotation_y(0.45)
+        } else {
+            Quat::IDENTITY
         };
     }
     let outcome = match game.status() {
@@ -619,8 +1145,12 @@ fn render_state(
         .as_ref()
         .and_then(RealtimeWorld::loot_item)
         .map_or_else(String::new, |name| format!("\nDrop: {name}"));
+    let cam_label = match active_rig.mode {
+        CameraMode::ThirdPerson => "3rd-Person",
+        CameraMode::Overhead => "Overhead",
+    };
     hud.single_mut().sections[0].value = format!(
-        "REAL-TIME PROTOTYPE | Section: {:?} | Health: {} | Enemy: {} ({:?}) | Tick: {}\nWASD/arrows move and face  Space attack  R restart\n{}{}{}{}{}{}",
+        "3D DUNGEON | Section: {:?} | Cam: {cam_label} | Health: {} | Enemy: {} ({:?}) | Tick: {}\nKB: WASD move  Q/E/RMB orbit  Wheel zoom  C cam  M map  Space attack  R restart\nXbox: LS move  RS orbit  LT/LB zoom  R3 cam  Y map  X/RT/RB attack  Start restart\n{}{}{}{}{}{}",
         session.coord(), game.health(), enemy_hp, game.enemy_action(), game.tick(), outcome,
         if game.is_attacking() { "\nAttacking" } else { "" },
         loading,
@@ -697,6 +1227,7 @@ fn finish_smoke(session: &Session, exit: &mut EventWriter<AppExit>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::dungeon_3d::tile_position;
 
     #[test]
     fn tile_coordinates_map_north_to_negative_z() {
@@ -710,10 +1241,20 @@ mod tests {
             Vec3::NEG_Z
         );
         assert_eq!(origin.y, 0.55);
+        let rig = CameraRig::default();
         assert_eq!(
-            camera_transform(SimVec2::new(41.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM)).translation
-                - camera_transform(SimVec2::new(40.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM))
-                    .translation,
+            camera_transform(
+                SimVec2::new(41.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM),
+                rig,
+                None
+            )
+            .translation
+                - camera_transform(
+                    SimVec2::new(40.5 * TILE_SIZE_CM, 40.5 * TILE_SIZE_CM),
+                    rig,
+                    None
+                )
+                .translation,
             Vec3::X
         );
         assert_eq!(
@@ -911,11 +1452,23 @@ mod tests {
         let mut app = App::new();
         app.insert_resource(Time::<()>::default())
             .insert_resource(ButtonInput::<KeyCode>::default())
+            .insert_resource(CameraRig::default())
             .insert_resource(session)
-            .insert_resource(FloorVisual {
+            .insert_resource(DungeonAssets {
                 coord: (0, 0),
-                mesh: Handle::default(),
-                material: Handle::default(),
+                floor_mesh: Handle::default(),
+                floor_material: Handle::default(),
+                wall_mesh: Handle::default(),
+                wall_material: Handle::default(),
+                wall_trim_mesh: Handle::default(),
+                wall_trim_material: Handle::default(),
+                ceiling_mesh: Handle::default(),
+                ceiling_material: Handle::default(),
+                portal_pillar_mesh: Handle::default(),
+                portal_material: Handle::default(),
+                torch_mesh: Handle::default(),
+                torch_material: Handle::default(),
+                kit: None,
             })
             .add_systems(Update, (handle_input, render_floor, render_state).chain());
         app.world_mut().spawn((Transform::default(), FollowCamera));
@@ -953,7 +1506,7 @@ mod tests {
             destination.section
         );
         assert_eq!(
-            app.world().resource::<FloorVisual>().coord,
+            app.world().resource::<DungeonAssets>().coord,
             destination.section
         );
         let mut expected = {
@@ -981,12 +1534,27 @@ mod tests {
         expected.sort_unstable();
         actual.sort_unstable();
         assert_eq!(actual, expected);
+        let rig = *app.world().resource::<CameraRig>();
         let player = app.world().resource::<Session>().current().player();
+        let expected_camera = camera_transform(
+            player,
+            rig,
+            Some(app.world().resource::<Session>().current().section()),
+        );
         let camera = app
             .world_mut()
             .query_filtered::<&Transform, With<FollowCamera>>()
             .single(app.world());
-        assert_eq!(*camera, camera_transform(player));
+        assert_eq!(*camera, expected_camera);
+        let wall_count = app
+            .world_mut()
+            .query_filtered::<Entity, With<SectionWall>>()
+            .iter(app.world())
+            .count();
+        assert!(
+            wall_count > 0,
+            "3D walls must be spawned for the new section"
+        );
         for _ in 0..100 {
             if app.world().resource::<Session>().coord() == (0, 0) {
                 break;
@@ -994,7 +1562,7 @@ mod tests {
             world_input_tick(&mut app, Some(back));
         }
         assert_eq!(app.world().resource::<Session>().coord(), (0, 0));
-        assert_eq!(app.world().resource::<FloorVisual>().coord, (0, 0));
+        assert_eq!(app.world().resource::<DungeonAssets>().coord, (0, 0));
         for _ in 0..100 {
             if app.world().resource::<Session>().coord() == destination.section {
                 break;
@@ -1010,7 +1578,7 @@ mod tests {
         assert!(session.world.is_some());
         assert_eq!(session.coord(), (0, 0));
         assert_eq!(session.current().tick(), 0);
-        assert_eq!(app.world().resource::<FloorVisual>().coord, (0, 0));
+        assert_eq!(app.world().resource::<DungeonAssets>().coord, (0, 0));
     }
 
     #[test]
@@ -1126,5 +1694,93 @@ mod tests {
             .query_filtered::<&Text, With<Hud>>()
             .single(app.world());
         assert!(hud.sections[0].value.contains("Inventory: empty"));
+    }
+
+    #[test]
+    fn border_walls_only_surround_walkable_tiles() {
+        let section = tbc_generation::generate(SEEDS, (0, 0));
+        let mut wall_tiles = 0usize;
+        for y in 0..SECTION_TILES {
+            for x in 0..SECTION_TILES {
+                let point = Point { x, y };
+                if dungeon_3d::is_border_wall(&section, point) {
+                    assert!(!section.is_walkable(point));
+                    wall_tiles += 1;
+                }
+            }
+        }
+        assert!(wall_tiles > 200);
+    }
+
+    #[test]
+    fn camera_relative_movement_rotates_with_yaw() {
+        let forward = SimVec2::new(0.0, 1.0);
+        let at_zero = camera_relative_movement(forward, 0.0);
+        assert!((at_zero.x).abs() < 1e-6);
+        assert!((at_zero.y - 1.0).abs() < 1e-6);
+
+        let turned_left = camera_relative_movement(forward, std::f32::consts::FRAC_PI_2);
+        assert!((turned_left.x + 1.0).abs() < 1e-5);
+        assert!((turned_left.y).abs() < 1e-5);
+    }
+
+    #[test]
+    fn third_person_camera_pulls_in_before_walls() {
+        let section = tbc_generation::generate(SEEDS, (0, 0));
+        // Find a walkable tile whose immediate south neighbor (y - 1) is solid.
+        let mut wall_backed = None;
+        for y in 1..SECTION_TILES {
+            for x in 0..SECTION_TILES {
+                let p = Point { x, y };
+                let south = Point { x, y: y - 1 };
+                if section.is_walkable(p) && !section.is_walkable(south) {
+                    wall_backed = Some(p);
+                    break;
+                }
+            }
+            if wall_backed.is_some() {
+                break;
+            }
+        }
+        let tile = wall_backed.expect("generated section must have a south-facing wall");
+        let player = SimVec2::new(
+            (tile.x as f64 + 0.5) * TILE_SIZE_CM,
+            (tile.y as f64 + 0.5) * TILE_SIZE_CM,
+        );
+        let rig = CameraRig::default();
+        let free_cam = camera_transform(player, rig, None);
+        let clipped_cam = camera_transform(player, rig, Some(&section));
+        let pivot = world_position(player, PLAYER_EYE_HEIGHT);
+        assert!(
+            clipped_cam.translation.distance(pivot) < free_cam.translation.distance(pivot),
+            "camera must pull in when a solid wall sits behind the hero"
+        );
+    }
+
+    #[test]
+    fn xbox_stick_deadzone_and_attack_buttons_work() {
+        let pad = Gamepad::new(0);
+        let mut axes = Axis::<GamepadAxis>::default();
+        let mut buttons = ButtonInput::<GamepadButton>::default();
+
+        // Small drift inside deadzone is ignored.
+        axes.set(GamepadAxis::new(pad, GamepadAxisType::LeftStickX), 0.1);
+        axes.set(GamepadAxis::new(pad, GamepadAxisType::LeftStickY), -0.1);
+        assert_eq!(
+            gamepad_movement([pad], Some(&axes), Some(&buttons)),
+            SimVec2::new(0.0, 0.0)
+        );
+
+        // Deflected stick produces analog movement.
+        axes.set(GamepadAxis::new(pad, GamepadAxisType::LeftStickX), 0.75);
+        axes.set(GamepadAxis::new(pad, GamepadAxisType::LeftStickY), 0.5);
+        let mv = gamepad_movement([pad], Some(&axes), Some(&buttons));
+        assert!((mv.x - 0.75).abs() < 1e-6);
+        assert!((mv.y - 0.5).abs() < 1e-6);
+
+        // Xbox X (West) triggers attack.
+        assert_eq!(gamepad_attack([pad], Some(&buttons)), (false, false));
+        buttons.press(GamepadButton::new(pad, GamepadButtonType::West));
+        assert_eq!(gamepad_attack([pad], Some(&buttons)), (true, true));
     }
 }

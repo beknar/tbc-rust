@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>tbc-rust 3D Model &amp; Animation Viewer</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #111318;
+      color: #e6e9ef;
+      display: grid;
+      grid-template-columns: 270px 1fr 340px;
+      height: 100vh;
+      overflow: hidden;
+    }
+    aside {
+      background: #181b22;
+      border-right: 1px solid #2a2f3a;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    aside.right {
+      border-right: none;
+      border-left: 1px solid #2a2f3a;
+    }
+    h1 { font-size: 15px; margin: 0 0 4px; color: #7fd4ff; }
+    h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: #9aa3b2; margin: 8px 0 4px; }
+    .model-btn {
+      width: 100%;
+      text-align: left;
+      padding: 8px 10px;
+      margin-bottom: 4px;
+      background: #222631;
+      color: #e6e9ef;
+      border: 1px solid #303644;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .model-btn:hover { background: #2b3140; }
+    .model-btn.active { background: #1f4b6e; border-color: #53b8ff; }
+    .model-btn small { display: block; color: #9aa3b2; font-size: 11px; }
+    #viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+    #status {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      background: rgba(15, 17, 23, 0.82);
+      border: 1px solid #2c3342;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    button.ctrl {
+      padding: 6px 10px;
+      background: #252a36;
+      color: #e6e9ef;
+      border: 1px solid #384052;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button.ctrl:hover { background: #313847; }
+    button.ctrl.primary { background: #245b87; border-color: #53b8ff; }
+    label.toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: #cbd2df;
+      cursor: pointer;
+    }
+    .anim-card {
+      background: #20242e;
+      border: 1px solid #2e3442;
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .anim-card.active {
+      border-color: #53b8ff;
+      background: #1d2d3d;
+    }
+    .anim-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .anim-name {
+      font-size: 13px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+    .anim-meta {
+      font-size: 11px;
+      color: #9aa3b2;
+    }
+    .speed-row {
+      display: grid;
+      grid-template-columns: 44px 1fr 48px 42px;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    input[type="range"] { width: 100%; accent-color: #53b8ff; }
+    input[type="number"] {
+      width: 100%;
+      background: #14171f;
+      color: #e6e9ef;
+      border: 1px solid #333a49;
+      border-radius: 4px;
+      padding: 2px 4px;
+      font-size: 11px;
+    }
+    .scrubber {
+      margin-top: 6px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px;
+      align-items: center;
+      font-size: 11px;
+      color: #9aa3b2;
+    }
+    .empty { font-size: 12px; color: #8c95a6; font-style: italic; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <aside>
+    <div>
+      <h1>tbc-rust 3D Models</h1>
+      <div class="anim-meta">Left-drag orbit · Right-drag pan · Wheel zoom</div>
+    </div>
+
+    <h2>Active Client Models</h2>
+    <div id="active-models"></div>
+
+    <h2>Other Local Models</h2>
+    <div id="extra-models"></div>
+  </aside>
+
+  <main id="viewport">
+    <div id="status">Select a model to inspect...</div>
+  </main>
+
+  <aside class="right">
+    <div>
+      <h1>Playback &amp; Scene</h1>
+      <div class="controls-row" style="margin-top: 8px;">
+        <button id="btn-play" class="ctrl primary">Pause</button>
+        <button id="btn-frame" class="ctrl">Reset Camera</button>
+        <button id="btn-reset-speeds" class="ctrl">Reset Speeds</button>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:6px; margin-top:10px;">
+        <label class="toggle"><input id="chk-sword" type="checkbox" checked /> Attach SM_Sword_1 to Warrior3 hand_r</label>
+        <label class="toggle"><input id="chk-slash-win" type="checkbox" /> Clamp slash.001 to swing window (0.792–3.792s)</label>
+        <label class="toggle"><input id="chk-grid" type="checkbox" checked /> Show floor grid</label>
+        <label class="toggle"><input id="chk-wire" type="checkbox" /> Wireframe</label>
+      </div>
+    </div>
+
+    <h2>Animations (Per-Clip Speed)</h2>
+    <div id="anim-list"><div class="empty">Loading...</div></div>
+  </aside>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const ACTIVE_MODELS = [
+      { name: 'Warrior3 (Hero)', path: '/assets/tbc/warrior3.glb', note: '15 clips · main hero', attachSword: true },
+      { name: 'Dungeon Monster (Humanoid)', path: '/assets/tbc/dungeon-monster.glb', note: '7 clips · bipedal Monster_01' },
+      { name: 'Warrior Sword (SM_Sword_1)', path: '/assets/tbc/warrior-sword.glb', note: 'Exported from UE5' },
+      { name: 'Treasure Chest', path: '/assets/tbc/dungeon/chest.glb', note: 'Loot drop mesh' },
+      { name: 'Dungeon Wall', path: '/assets/tbc/dungeon/wall.glb', note: 'CC0 Mini Dungeon' },
+      { name: 'Dungeon Floor', path: '/assets/tbc/dungeon/floor.glb', note: 'CC0 Mini Dungeon' },
+      { name: 'Dungeon Floor (Detail)', path: '/assets/tbc/dungeon/floor-detail.glb', note: 'CC0 Mini Dungeon' },
+      { name: 'Portal Gate', path: '/assets/tbc/dungeon/gate.glb', note: 'Section exit archway' },
+      { name: 'Stone Column', path: '/assets/tbc/dungeon/column.glb', note: 'Room prop' },
+      { name: 'Barrel', path: '/assets/tbc/dungeon/barrel.glb', note: 'Room prop' },
+    ];
+
+    const EXTRA_MODELS = [
+      { name: 'Dystopia Soldier 02', path: '/assets/tbc/dystopia-soldier-02.glb', note: '39 clips' },
+      { name: 'Aurorim (Low)', path: '/assets/tbc/aurorim low.glb', note: '11 clips · boss' },
+      { name: 'Mage', path: '/assets/tbc/mage.glb', note: 'Hero model' },
+      { name: 'Rogue', path: '/assets/tbc/rogue.glb', note: 'Hero model' },
+      { name: 'Warlock', path: '/assets/tbc/warlock.glb', note: 'Hero model' },
+      { name: 'Summoner 4', path: '/assets/tbc/summoner4.glb', note: 'Hero model' },
+      { name: 'Martial Artist 3', path: '/assets/tbc/martialartist3.glb', note: 'Hero model' },
+    ];
+
+    const viewport = document.getElementById('viewport');
+    const statusEl = document.getElementById('status');
+    const animListEl = document.getElementById('anim-list');
+    const btnPlay = document.getElementById('btn-play');
+    const btnFrame = document.getElementById('btn-frame');
+    const btnResetSpeeds = document.getElementById('btn-reset-speeds');
+    const chkSword = document.getElementById('chk-sword');
+    const chkSlashWin = document.getElementById('chk-slash-win');
+    const chkGrid = document.getElementById('chk-grid');
+    const chkWire = document.getElementById('chk-wire');
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(window.devicePixelRatio);
+    renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.1;
+    viewport.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x13161e);
+
+    const camera = new THREE.PerspectiveCamera(50, viewport.clientWidth / viewport.clientHeight, 0.01, 500);
+    camera.position.set(1.8, 1.4, 2.4);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.target.set(0, 0.5, 0);
+
+    scene.add(new THREE.HemisphereLight(0xdce6ff, 0x2b2520, 1.1));
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, 2.2);
+    keyLight.position.set(4, 7, 5);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x70a8ff, 0.9);
+    rimLight.position.set(-4, 4, -5);
+    scene.add(rimLight);
+
+    const grid = new THREE.GridHelper(10, 20, 0x3b4458, 0x242936);
+    scene.add(grid);
+
+    const loader = new GLTFLoader();
+    const clock = new THREE.Clock();
+
+    let currentRoot = null;
+    let currentModelDef = null;
+    let mixer = null;
+    let actions = [];
+    let clipSpeeds = new Map();
+    let activeClipIdx = -1;
+    let isPlaying = true;
+    let swordCache = null;
+    let attachedSwordObj = null;
+
+    function buildButtons(list, containerId) {
+      const container = document.getElementById(containerId);
+      for (const m of list) {
+        const btn = document.createElement('button');
+        btn.className = 'model-btn';
+        btn.innerHTML = `${m.name}<small>${m.note}</small>`;
+        btn.addEventListener('click', () => loadModel(m, btn));
+        container.appendChild(btn);
+      }
+    }
+    buildButtons(ACTIVE_MODELS, 'active-models');
+    buildButtons(EXTRA_MODELS, 'extra-models');
+
+    function frameObject(obj) {
+      const box = new THREE.Box3().setFromObject(obj);
+      if (box.isEmpty()) return;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const maxDim = Math.max(size.x, size.y, size.z, 0.2);
+      const dist = maxDim * 2.1;
+      controls.target.copy(center);
+      camera.position.set(center.x + dist * 0.55, center.y + dist * 0.35, center.z + dist * 0.9);
+      camera.near = Math.max(0.005, maxDim * 0.01);
+      camera.far = Math.max(100, maxDim * 40);
+      camera.updateProjectionMatrix();
+      controls.update();
+    }
+
+    function applyWireframe() {
+      if (!currentRoot) return;
+      currentRoot.traverse((o) => {
+        if (o.isMesh && o.material) {
+          const mats = Array.isArray(o.material) ? o.material : [o.material];
+          mats.forEach((m) => { m.wireframe = chkWire.checked; });
+        }
+      });
+    }
+
+    async function updateSwordAttachment() {
+      if (attachedSwordObj && attachedSwordObj.parent) {
+        attachedSwordObj.parent.remove(attachedSwordObj);
+        attachedSwordObj = null;
+      }
+      if (!currentRoot || !currentModelDef?.attachSword || !chkSword.checked) return;
+      let handBone = null;
+      currentRoot.traverse((o) => {
+        if (o.name === 'hand_r') handBone = o;
+      });
+      if (!handBone) return;
+      if (!swordCache) {
+        swordCache = await loader.loadAsync('/assets/tbc/warrior-sword.glb');
+      }
+      const sword = swordCache.scene.clone(true);
+      const scale = 0.606;
+      sword.position.set(-0.69 * scale, 0.04, 0.0);
+      sword.rotation.set(0, 0, -Math.PI / 2);
+      sword.scale.setScalar(scale);
+      handBone.add(sword);
+      attachedSwordObj = sword;
+      applyWireframe();
+    }
+
+    function selectClip(idx) {
+      if (!mixer || idx < 0 || idx >= actions.length) return;
+      actions.forEach((a, i) => {
+        if (i !== idx) a.stop();
+      });
+      activeClipIdx = idx;
+      const action = actions[idx];
+      const clipName = action.getClip().name;
+      const speed = clipSpeeds.get(clipName) ?? 1.0;
+      action.reset();
+      action.setEffectiveTimeScale(speed);
+      if (chkSlashWin.checked && clipName.toLowerCase().includes('slash')) {
+        action.time = 0.792;
+      }
+      action.play();
+      action.paused = !isPlaying;
+      renderAnimList();
+    }
+
+    function renderAnimList() {
+      if (!actions.length) {
+        animListEl.innerHTML = '<div class="empty">No animations in this model.</div>';
+        return;
+      }
+      animListEl.innerHTML = '';
+      actions.forEach((action, idx) => {
+        const clip = action.getClip();
+        const name = clip.name || `Clip ${idx}`;
+        const speed = clipSpeeds.get(name) ?? 1.0;
+        const card = document.createElement('div');
+        card.className = 'anim-card' + (idx === activeClipIdx ? ' active' : '');
+        card.dataset.idx = String(idx);
+
+        const header = document.createElement('div');
+        header.className = 'anim-header';
+        const left = document.createElement('div');
+        left.innerHTML = `<div class="anim-name">${name}</div><div class="anim-meta">${clip.duration.toFixed(3)} s</div>`;
+        const playBtn = document.createElement('button');
+        playBtn.className = 'ctrl' + (idx === activeClipIdx ? ' primary' : '');
+        playBtn.textContent = idx === activeClipIdx ? 'Playing' : 'Play';
+        playBtn.addEventListener('click', () => {
+          isPlaying = true;
+          btnPlay.textContent = 'Pause';
+          selectClip(idx);
+        });
+        header.append(left, playBtn);
+
+        const speedRow = document.createElement('div');
+        speedRow.className = 'speed-row';
+        const lbl = document.createElement('span');
+        lbl.textContent = 'Speed';
+        const range = document.createElement('input');
+        range.type = 'range';
+        range.min = '0.05';
+        range.max = '6.0';
+        range.step = '0.05';
+        range.value = String(speed);
+        const num = document.createElement('input');
+        num.type = 'number';
+        num.min = '0.05';
+        num.max = '10.0';
+        num.step = '0.05';
+        num.value = speed.toFixed(2);
+        const rst = document.createElement('button');
+        rst.className = 'ctrl';
+        rst.textContent = '1×';
+
+        const setSpeed = (val) => {
+          const clamped = Math.max(0.01, Math.min(20, Number(val) || 1.0));
+          clipSpeeds.set(name, clamped);
+          range.value = String(Math.min(6, clamped));
+          num.value = clamped.toFixed(2);
+          action.setEffectiveTimeScale(clamped);
+        };
+        range.addEventListener('input', () => setSpeed(range.value));
+        num.addEventListener('change', () => setSpeed(num.value));
+        rst.addEventListener('click', () => setSpeed(1.0));
+        speedRow.append(lbl, range, num, rst);
+
+        const scrubRow = document.createElement('div');
+        scrubRow.className = 'scrubber';
+        const scrub = document.createElement('input');
+        scrub.type = 'range';
+        scrub.min = '0';
+        scrub.max = String(Math.max(clip.duration, 0.001));
+        scrub.step = '0.01';
+        scrub.value = String(action.time || 0);
+        scrub.className = 'clip-scrub';
+        const timeText = document.createElement('span');
+        timeText.className = 'clip-time';
+        timeText.textContent = `${(action.time || 0).toFixed(2)}s`;
+        scrub.addEventListener('input', () => {
+          if (activeClipIdx !== idx) selectClip(idx);
+          action.time = Number(scrub.value);
+          mixer.update(0);
+          timeText.textContent = `${action.time.toFixed(2)}s`;
+        });
+        scrubRow.append(scrub, timeText);
+
+        card.append(header, speedRow, scrubRow);
+        animListEl.appendChild(card);
+      });
+    }
+
+    async function loadModel(def, btnEl) {
+      document.querySelectorAll('.model-btn').forEach((b) => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+      statusEl.textContent = `Loading ${def.name}...`;
+
+      if (currentRoot) {
+        scene.remove(currentRoot);
+        currentRoot = null;
+      }
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer = null;
+      }
+      actions = [];
+      activeClipIdx = -1;
+      attachedSwordObj = null;
+      currentModelDef = def;
+
+      try {
+        const gltf = await loader.loadAsync(def.path);
+        const root = gltf.scene;
+
+        // Normalize huge centimetre-scale FBX exports (like dungeon-monster.glb) to ~1.5 m for inspection.
+        const rawBox = new THREE.Box3().setFromObject(root);
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        const maxDim = Math.max(rawSize.x, rawSize.y, rawSize.z);
+        if (maxDim > 20) {
+          root.scale.setScalar(1.5 / maxDim);
+        }
+
+        // Rest feet on y = 0.
+        const box = new THREE.Box3().setFromObject(root);
+        root.position.y -= box.min.y;
+
+        scene.add(root);
+        currentRoot = root;
+
+        await updateSwordAttachment();
+        applyWireframe();
+        frameObject(root);
+
+        if (gltf.animations.length > 0) {
+          mixer = new THREE.AnimationMixer(root);
+          actions = gltf.animations.map((clip) => {
+            if (!clipSpeeds.has(clip.name)) {
+              clipSpeeds.set(clip.name, clip.name.toLowerCase().includes('slash') ? 4.2 : 1.0);
+            }
+            return mixer.clipAction(clip);
+          });
+          const idleIdx = gltf.animations.findIndex((c) => c.name.toLowerCase().includes('idle'));
+          selectClip(idleIdx >= 0 ? idleIdx : 0);
+        } else {
+          renderAnimList();
+        }
+
+        const size = new THREE.Box3().setFromObject(root).getSize(new THREE.Vector3());
+        statusEl.textContent = `${def.name} · ${gltf.animations.length} animations · size (${size.x.toFixed(2)}, ${size.y.toFixed(2)}, ${size.z.toFixed(2)})`;
+      } catch (err) {
+        statusEl.textContent = `Failed to load ${def.path}: ${err.message}`;
+        animListEl.innerHTML = `<div class="empty">${err.message}</div>`;
+      }
+    }
+
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      btnPlay.textContent = isPlaying ? 'Pause' : 'Play';
+      if (activeClipIdx >= 0 && actions[activeClipIdx]) {
+        actions[activeClipIdx].paused = !isPlaying;
+      }
+    });
+    btnFrame.addEventListener('click', () => currentRoot && frameObject(currentRoot));
+    btnResetSpeeds.addEventListener('click', () => {
+      clipSpeeds.clear();
+      actions.forEach((a) => {
+        clipSpeeds.set(a.getClip().name, 1.0);
+        a.setEffectiveTimeScale(1.0);
+      });
+      renderAnimList();
+    });
+    chkSword.addEventListener('change', () => updateSwordAttachment());
+    chkGrid.addEventListener('change', () => { grid.visible = chkGrid.checked; });
+    chkWire.addEventListener('change', () => applyWireframe());
+
+    window.addEventListener('resize', () => {
+      camera.aspect = viewport.clientWidth / viewport.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(viewport.clientWidth, viewport.clientHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      if (mixer && isPlaying) {
+        mixer.update(dt);
+        if (activeClipIdx >= 0 && actions[activeClipIdx]) {
+          const action = actions[activeClipIdx];
+          const clipName = action.getClip().name;
+          if (chkSlashWin.checked && clipName.toLowerCase().includes('slash')) {
+            if (action.time < 0.792 || action.time >= 3.792) {
+              action.time = 0.792;
+            }
+          }
+          const card = animListEl.querySelector(`.anim-card[data-idx="${activeClipIdx}"]`);
+          if (card) {
+            const scrub = card.querySelector('.clip-scrub');
+            const timeEl = card.querySelector('.clip-time');
+            if (scrub && document.activeElement !== scrub) scrub.value = String(action.time);
+            if (timeEl) timeEl.textContent = `${action.time.toFixed(2)}s`;
+          }
+        }
+      }
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    // Auto-load Warrior3 on startup.
+    const firstBtn = document.querySelector('#active-models .model-btn');
+    if (firstBtn) firstBtn.click();
+  </script>
+</body>
+</html>

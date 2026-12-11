@@ -12,12 +12,14 @@ jobs:
       - uses: dtolnay/rust-toolchain@1.84.1
         with:
           components: rustfmt, clippy
+      - run: sudo apt-get update && sudo apt-get install -y libudev-dev
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
       - run: python -m unittest discover -s tools/tests
       - run: cargo run --locked -p tbc-tools -- fixtures/dungeon-chain.json
       - run: cargo run --locked -p tbc-tools -- --monsters fixtures/monster-tiers.json
+      - run: cargo run --locked -p tbc-tools -- --parity fixtures/ue5-parity-baseline.json
       - run: cargo run --locked -p tbc-tools -- --section 20261011 13422 0 0
       - run: cargo run --locked -p tbc-tools -- --route 20261011 13422 0 0
       - run: cargo run --locked -p tbc-tools -- --encounter 20261011 13422

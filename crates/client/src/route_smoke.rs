@@ -152,7 +152,11 @@ pub(super) fn drive_route(
     mut route: ResMut<RouteSmoke>,
     session: Res<Session>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
-    (floor, window): (Res<FloorVisual>, Query<Entity, With<PrimaryWindow>>),
+    (floor, rig, window): (
+        Res<DungeonAssets>,
+        Res<CameraRig>,
+        Query<Entity, With<PrimaryWindow>>,
+    ),
     camera: Query<&Transform, With<FollowCamera>>,
     mut screenshots: ResMut<ScreenshotManager>,
     mut exit: EventWriter<AppExit>,
@@ -240,7 +244,7 @@ pub(super) fn drive_route(
                 }
                 if floor.coord != world.coord()
                     || *camera.get_single().map_err(|error| error.to_string())?
-                        != camera_transform(game.player())
+                        != camera_transform(game.player(), *rig, Some(game.section()))
                 {
                     return Err("rendered floor or camera did not follow transition".into());
                 }
