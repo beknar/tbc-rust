@@ -9,3 +9,15 @@ rust-version = "1.84"
 [workspace.dependencies]
 serde = { version = "=1.0.217", features = ["derive"] }
 serde_json = "=1.0.138"
+
+# Optimize image/compression decoders in dev builds so 4K/8K GLB textures load in ~1s instead of 30-60s.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.miniz_oxide]
+opt-level = 3

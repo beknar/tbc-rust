@@ -67,10 +67,15 @@ Use source-owned data and permitted local models where possible.
 
 ### Gate 3: parity baseline
 
-Select one deterministic seed and one short source-game route. Capture the
-portable baseline: generated room layout, walkable cells, enemy placement,
-combat values, loot result, save state, and timing assumptions. Treat these
-measurements as parity fixtures, not as screenshots or guessed constants.
+**Status: initial baseline captured (UE 5.9.0, `random_dungeonmagic_level5`,
+Warrior hero, `StartSeed=20261011`, `FixedSessionSeed=13422`).**
+
+The portable baseline is stored in `fixtures/ue5-parity-baseline.json`,
+reproduced by `tools/run_ue_parity_capture.ps1` + `tools/capture_ue_parity.py`,
+validated by `tbc-tools --parity`, and compared against `tbc-generation` and
+`tbc-simulation` in `crates/simulation/tests/ue5_parity.rs`. See
+`docs/ue5-parity-baseline.md` for verified matches and remaining deltas. Full
+source parity across all subsystems remains tracked in execution-plan item 26.
 
 ## Phases
 
@@ -230,7 +235,10 @@ an NPC reached a destination.
    with deterministic, headless gameplay tests and farm-based measurements.
 2. Port core progression and additional source data in small tested increments;
    use permitted portable assets or placeholders pending license checks.
-3. Capture a source parity fixture when the Unreal environment is available;
-   do not treat prototype behavior as measured source parity.
+3. Use the captured UE 5.9 parity fixture (`fixtures/ue5-parity-baseline.json`,
+   `docs/ue5-parity-baseline.md`) to replace provisional prototype constants
+   (Warrior stats/weapon, Rat definition, wall clearance, and seed/layout rules)
+   incrementally; do not claim full source parity until execution-plan item 26
+   closes remaining deltas.
 4. Evaluate and implement the WebGPU and Android targets after their platform
    requirements are proven, sharing the simulation with the desktop client.
